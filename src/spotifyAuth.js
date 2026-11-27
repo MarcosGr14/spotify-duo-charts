@@ -14,7 +14,7 @@ const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
 function basicAuthHeader() { return 'Basic ' + Buffer.from(`${SPOTIFY_CLIENT_ID}:${SPOTIFY_CLIENT_SECRET}`).toString('base64'); }
 const escapar = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
 router.get('/login/:persona', async (req, res) => {
-  if (!/^[a-zA-Z0-9_-]{1,40}$/.test(req.params.persona)) return res.sendStatus(400);
+  if (!/^[a-zA-Z0-9._-]{1,40}$/.test(req.params.persona)) return res.sendStatus(400);
   try {
     const state = crypto.randomBytes(32).toString('hex');
     const browser = crypto.randomBytes(32).toString('hex');
