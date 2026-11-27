@@ -164,7 +164,7 @@ router.get('/daily-artist-streams', async (req, res) => {
     });
   } catch (err) {
     console.error('Error en /api/integrations/daily-artist-streams:', resumenError(err));
-    Sentry.captureException(new Error('Fallo de API'), { tags: { ruta: '/api/integrations/daily-artist-streams' } });
+    Sentry.captureException(err, { tags: { ruta: '/api/integrations/daily-artist-streams' } });
     res.status(500).json({
       error: 'No se pudieron consultar las estadísticas de escucha por artista.'
     });
@@ -213,7 +213,8 @@ const SQL_LIFETIME_ARTIST_STREAMS = `
 
 async function obtenerStreamsHistoricosPorArtista(database = db, artistIds = null, from = null) {
   const { rows } = await database.query(SQL_LIFETIME_ARTIST_STREAMS, [artistIds,from,ZONA_HORARIA]);
-  return { ...rows[0].snapshot, timezone: ZONA_HORARIA, filter: {artist_ids:artistIds,from} };
+  const snapshot = rows[0].snapshot;
+  return { ...snapshot, partial: snapshot.accounts.length < 2 || snapshot.accounts.some((account) => account.necesita_reconexion), timezone: ZONA_HORARIA, filter: {artist_ids:artistIds,from} };
 }
 
 router.get('/lifetime-artist-streams', async (req, res) => {
@@ -224,7 +225,7 @@ router.get('/lifetime-artist-streams', async (req, res) => {
     res.json(await obtenerStreamsHistoricosPorArtista(db, artistIds, from));
   } catch (err) {
     console.error('Error en /api/integrations/lifetime-artist-streams:', resumenError(err));
-    Sentry.captureException(new Error('Fallo de API'), { tags: { ruta: '/api/integrations/lifetime-artist-streams' } });
+    Sentry.captureException(err, { tags: { ruta: '/api/integrations/lifetime-artist-streams' } });
     res.status(500).json({ success: false, error: 'No se pudo consultar el historial de reproducciones.' });
   }
 });
@@ -264,7 +265,7 @@ router.get('/artist-streams-range',async(req,res)=>{
   try {
     const {rows}=await db.query(SQL_ARTIST_STREAMS_RANGE,[from,to,artistIds,ZONA_HORARIA]);
     res.json({success:true,from,to,artist_ids:artistIds,timezone:ZONA_HORARIA,records:rows,synced_at:new Date().toISOString()});
-  }catch(e){Sentry.captureException(e);res.status(500).json({success:false,error:'No se pudo consultar el rango de reproducciones.'});}
+  }catch(e){Sentry.captureException(e, { tags: { ruta: '/api/integrations/artist-streams-range' } });res.status(500).json({success:false,error:'No se pudo consultar el rango de reproducciones.'});}
 });
 
 module.exports = {

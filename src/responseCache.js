@@ -1,4 +1,4 @@
-const TTL = new Map([['/charts',30000],['/activity',60000],['/records',60000],['/music-match',60000],['/usuarios',30000],['/currently-playing',3000],['/historial-item',60000]]);
+const TTL = new Map([['/charts',30000],['/activity',60000],['/records',60000],['/music-match',60000],['/historial-item',60000]]);
 function createResponseCache({ maxEntries = 128, maxBytes = 8 * 1024 * 1024, maxItemBytes = 512 * 1024 } = {}) {
   const cache = new Map(), pending = new Map();
   let bytes = 0;

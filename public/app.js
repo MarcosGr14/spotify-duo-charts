@@ -220,7 +220,11 @@ async function actualizarTicker() {
     const tarjetas = await Promise.all(
       data.map(async (u) => {
         if (u.necesita_reconexion) {
-          const slug = encodeURIComponent(u.nombre_display.toLowerCase());
+          const nombre = String(u.nombre_display ?? '').trim();
+          const seguro = nombre.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+            .replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '').slice(0, 40);
+          const slug = encodeURIComponent(/^[a-zA-Z0-9._-]{1,40}$/.test(nombre) && !['.', '..'].includes(nombre)
+            ? nombre : seguro || String(u.usuario_id));
           delete state.nowPlaying[u.usuario_id];
           return `
             <div class="now-card idle needs-reconnect">
@@ -1283,7 +1287,9 @@ async function cargarUsuarios() {
     const usuarios = await resp.json();
     if (!Array.isArray(usuarios)) throw new Error('Invalid accounts response');
     state.usuarios = usuarios;
-    state.profileUserId = usuarios[0]?.id || null;
+    if (!usuarios.some((u) => u.id === state.profileUserId)) {
+      state.profileUserId = usuarios[0]?.id ?? null;
+    }
     cargarColorPerfilUsuario();
     renderScopePills();
   } catch (err) {
@@ -1399,11 +1405,22 @@ async function init() {
   setInterval(() => { if (!document.hidden && state.view === 'overview') actualizarBarrasDeProgreso(); }, 1000);
 }
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { cancelarPeticionesVista(); return; }
+let refrescandoCuentas = false;
+async function alVolverAlDashboard() {
+  if (document.hidden || refrescandoCuentas) return;
+  refrescandoCuentas = true;
+  await cargarUsuarios();
+  refrescandoCuentas = false;
+  if (document.hidden) return;
   if (state.view === 'overview') { actualizarTicker(); cargarOverview(); }
   else if (state.view === 'profile') cargarPerfil();
   else actualizarChart(true);
+}
+
+window.addEventListener('focus', alVolverAlDashboard);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) cancelarPeticionesVista();
+  else alVolverAlDashboard();
 });
 
 init();

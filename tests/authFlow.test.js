@@ -33,8 +33,24 @@ test('reconecta cuenta existente, escapa HTML y rechaza replay', async () => {
     .mockResolvedValueOnce({ data: { id: 'known', display_name: '<img src=x onerror=alert(1)>' } });
   const response = await callback();
   expect(response.status).toBe(200);
-  expect(await response.text()).toContain('&lt;img');
+  const html = await response.text();
+  expect(html).toContain('&lt;img');
+  expect(html).toContain('content="3;url=/"');
+  expect(html).toContain('<a href="/">Volver al dashboard</a>');
   expect(db.query.mock.calls.find(([sql]) => sql.includes('INSERT INTO usuarios_spotify'))[1][3]).toMatch(/^enc:v1:/);
   expect((await callback()).status).toBe(400);
   expect(spotify.request).toHaveBeenCalledTimes(2);
+});
+
+test('explica una etiqueta inválida sin registrarla en el aviso', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const response = await fetch(base + '/login/invalid%20label');
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('El enlace de conexión no es válido');
+    expect(warn).toHaveBeenCalledWith('[oauth]', 'etiqueta inválida');
+    expect(db.query).not.toHaveBeenCalled();
+  } finally {
+    warn.mockRestore();
+  }
 });

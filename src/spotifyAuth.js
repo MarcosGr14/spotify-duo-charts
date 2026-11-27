@@ -13,8 +13,12 @@ const cookies = { httpOnly: true, secure: SPOTIFY_REDIRECT_URI?.startsWith('http
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
 function basicAuthHeader() { return 'Basic ' + Buffer.from(`${SPOTIFY_CLIENT_ID}:${SPOTIFY_CLIENT_SECRET}`).toString('base64'); }
 const escapar = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+function rechazarAutorizacion(res, motivo, mensaje) {
+  console.warn('[oauth]', motivo);
+  return res.status(400).type('text').send(mensaje);
+}
 router.get('/login/:persona', async (req, res) => {
-  if (!/^[a-zA-Z0-9._-]{1,40}$/.test(req.params.persona)) return res.sendStatus(400);
+  if (!/^[a-zA-Z0-9._-]{1,40}$/.test(req.params.persona)) return rechazarAutorizacion(res, 'etiqueta inválida', 'El enlace de conexión no es válido. Vuelve al dashboard e inténtalo de nuevo.');
   try {
     const state = crypto.randomBytes(32).toString('hex');
     const browser = crypto.randomBytes(32).toString('hex');
@@ -32,15 +36,15 @@ router.get('/callback', async (req, res) => {
   const { code, state, error } = req.query;
   const browser = req.cookies.duo_oauth;
   res.clearCookie('duo_oauth', cookies);
-  if (typeof state !== 'string' || !/^[a-f0-9]{64}$/.test(state) || typeof browser !== 'string') return res.status(400).send('Autorización inválida o caducada.');
+  if (typeof state !== 'string' || !/^[a-f0-9]{64}$/.test(state) || typeof browser !== 'string') return rechazarAutorizacion(res, 'state o cookie inválidos', 'Autorización inválida o caducada. Vuelve al dashboard e inténtalo de nuevo.');
   try {
     // DELETE + RETURNING consume el nonce una sola vez y verifica también el navegador.
     const { rows } = await db.query(`DELETE FROM app_private.runtime WHERE clave=$1
       AND valor->>'browser'=$2 AND (valor->>'expira')::bigint > $3 RETURNING valor`,
     [`oauth:${hash(state)}`, hash(browser), Date.now()]);
-    if (!rows.length) return res.status(400).send('Autorización inválida o caducada.');
-    if (error) return res.status(400).send('La autorización fue cancelada.');
-    if (typeof code !== 'string' || code.length > 2048) return res.sendStatus(400);
+    if (!rows.length) return rechazarAutorizacion(res, 'sesión OAuth no encontrada', 'Autorización inválida o caducada. Vuelve al dashboard e inténtalo de nuevo.');
+    if (error) return rechazarAutorizacion(res, 'autorización cancelada', 'La autorización fue cancelada.');
+    if (typeof code !== 'string' || !code || code.length > 2048) return rechazarAutorizacion(res, 'código inválido', 'Spotify no devolvió un código de autorización válido. Inténtalo de nuevo.');
     const tokenResp = await spotify.request({ method: 'POST', url: 'https://accounts.spotify.com/api/token',
       data: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: SPOTIFY_REDIRECT_URI }),
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: basicAuthHeader() } });
@@ -57,7 +61,10 @@ router.get('/callback', async (req, res) => {
       imagen_url=EXCLUDED.imagen_url, necesita_reconexion=false`,
     [perfil.id, perfil.display_name || rows[0].valor.persona, perfil.images?.[0]?.url || null,
       encrypt(access_token), encrypt(refresh_token), new Date(Date.now() + expires_in * 1000)]);
-    res.send(`<h2>Cuenta de ${escapar(perfil.display_name || 'Spotify')} conectada.</h2><p>Ya puedes cerrar esta pestaña.</p>`);
+    res.send(`<!doctype html><html lang="es"><head><meta charset="utf-8">
+      <meta http-equiv="refresh" content="3;url=/"><title>Cuenta conectada</title></head>
+      <body><h2>Cuenta de ${escapar(perfil.display_name || 'Spotify')} conectada.</h2>
+      <p><a href="/">Volver al dashboard</a></p></body></html>`);
   } catch (err) { console.error('[oauth callback]', resumenError(err)); res.status(503).send('No se pudo completar la conexión. Inténtalo más tarde.'); }
 });
 const renovaciones = new Map();

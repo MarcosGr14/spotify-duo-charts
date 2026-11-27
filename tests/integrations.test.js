@@ -49,6 +49,15 @@ describeWithDb('Lifetime integration (isolated PostgreSQL)', () => {
     expect(response.status).toBe(200);expect(response.headers.get('cache-control')).toBe('no-store');
     expect((await response.json()).summary.combined_streams).toBe(4);
   });
+  test('una cuenta desconectada conserva sus escuchas y marca la respuesta parcial', async () => {
+    await pool.query('UPDATE usuarios_spotify SET necesita_reconexion=true WHERE id=2');
+    const response = await fetch(base + '/lifetime-artist-streams', { headers: { 'x-integration-token': 'integration-tests-only' } });
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.partial).toBe(true);
+    expect(data.accounts[1].necesita_reconexion).toBe(true);
+    expect(data.summary.combined_streams).toBe(4);
+  });
   test('catalog and date filters exclude other artists and count collaborations once', async()=>{
     const data=await obtenerStreamsHistoricosPorArtista(pool,['artist1'],'2020-06-01');
     expect(data.records.map(r=>r.spotify_artist_id)).toEqual(['artist1']);

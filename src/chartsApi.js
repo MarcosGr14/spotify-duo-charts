@@ -13,6 +13,7 @@ const router = express.Router();
 // Devuelve qué está sonando ahora mismo en cada cuenta
 // ------------------------------------------------------------
 router.get('/currently-playing', async (_req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   try {
     const { rows } = await db.query(`
       SELECT
@@ -49,7 +50,7 @@ router.get('/currently-playing', async (_req, res) => {
     res.json(resultado);
   } catch (err) {
     console.error('Error en /api/currently-playing:', resumenError(err));
-    Sentry.captureException(new Error('Fallo de API'), { tags: { ruta: '/api/currently-playing' } });
+    Sentry.captureException(err, { tags: { ruta: '/api/currently-playing' } });
     res.status(500).json({ error: 'No se pudo consultar el estado actual.' });
   }
 });
@@ -242,7 +243,7 @@ router.get('/charts', async (req, res) => {
     res.json(resultado);
   } catch (err) {
     console.error('Error en /api/charts:', resumenError(err));
-    Sentry.captureException(new Error('Fallo de API'), { tags: { ruta: '/api/charts' } });
+    Sentry.captureException(err, { tags: { ruta: '/api/charts' } });
     res.status(500).json({ error: 'No se pudo calcular el ranking.' });
   }
 });
@@ -251,6 +252,7 @@ router.get('/charts', async (req, res) => {
 // GET /api/usuarios
 // ------------------------------------------------------------
 router.get('/usuarios', async (_req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   try {
     const { rows } = await db.query(
       'SELECT id, nombre_display, imagen_url, necesita_reconexion, ultima_sincronizacion_en, ultimo_intento_en, ultimo_error_sync, posibles_huecos, elementos_fallidos FROM usuarios_spotify ORDER BY id'
@@ -258,7 +260,7 @@ router.get('/usuarios', async (_req, res) => {
     res.json(rows);
   } catch (err) {
     console.error('Error en /api/usuarios:', resumenError(err));
-    Sentry.captureException(new Error('Fallo de API'), { tags: { ruta: '/api/usuarios' } });
+    Sentry.captureException(err, { tags: { ruta: '/api/usuarios' } });
     res.status(500).json({ error: 'No se pudo consultar los usuarios.' });
   }
 });
@@ -328,7 +330,7 @@ router.get('/historial-item', async (req, res) => {
     res.json(rows);
   } catch (err) {
     console.error('Error en /api/historial-item:', resumenError(err));
-    Sentry.captureException(new Error('Fallo de API'), { tags: { ruta: '/api/historial-item' } });
+    Sentry.captureException(err, { tags: { ruta: '/api/historial-item' } });
     res.status(500).json({ error: 'No se pudo calcular el historial.' });
   }
 });
@@ -344,7 +346,7 @@ router.get('/music-match', async (req, res) => {
     res.json(resultado);
   } catch (err) {
     console.error('Error en /api/music-match:', resumenError(err));
-    Sentry.captureException(new Error('Fallo de API'), { tags: { ruta: '/api/music-match' } });
+    Sentry.captureException(err, { tags: { ruta: '/api/music-match' } });
     res.status(500).json({ error: 'No se pudo calcular el Music Match.' });
   }
 });
@@ -364,7 +366,7 @@ router.get('/records', async (req, res) => {
     res.json(resultado);
   } catch (err) {
     console.error('Error en /api/records:', resumenError(err));
-    Sentry.captureException(new Error('Fallo de API'), { tags: { ruta: '/api/records' } });
+    Sentry.captureException(err, { tags: { ruta: '/api/records' } });
     res.status(500).json({ error: 'No se pudieron calcular los records.' });
   }
 });
@@ -388,7 +390,7 @@ router.get('/activity', async (req, res) => {
     res.json(resultado);
   } catch (err) {
     console.error('Error en /api/activity:', resumenError(err));
-    Sentry.captureException(new Error('Fallo de API'), { tags: { ruta: '/api/activity' } });
+    Sentry.captureException(err, { tags: { ruta: '/api/activity' } });
     res.status(500).json({ error: 'No se pudieron calcular las estadísticas de escucha.' });
   }
 });
