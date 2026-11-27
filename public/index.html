@@ -64,6 +64,19 @@
 
   <main class="main">
 
+    <section class="time-filters" aria-label="Filtros de escucha">
+      <div class="pills" id="period-pills" role="group" aria-label="Periodo">
+        <button type="button" data-dias="1">Hoy</button>
+        <button type="button" data-dias="7" class="active">7 días</button>
+        <button type="button" data-dias="30">30 días</button>
+        <button type="button" data-dias="365">1 año</button>
+        <button type="button" data-dias="all">Todo</button>
+      </div>
+      <label for="filter-year">Año</label>
+      <select id="filter-year"><option value="">Todos los años</option></select>
+      <p id="filter-range" aria-live="polite"></p>
+    </section>
+
     <section class="now-playing-section" id="now-playing-section">
       <div class="now-playing-grid" id="ticker-row">
         <!-- 2 tarjetas generadas por JS -->
@@ -238,9 +251,9 @@
       <div id="profile-content" hidden>
         <div class="profile-stats" id="profile-stats"></div>
         <div class="profile-top-grid">
-          <article class="activity-panel"><div class="activity-panel-heading"><div><h3>Tus canciones de siempre</h3><p>Top de todo tu historial registrado</p></div></div><div id="profile-top-songs" class="profile-top-list"></div></article>
-          <article class="activity-panel"><div class="activity-panel-heading"><div><h3>Tus artistas favoritos</h3><p>Top de todo tu historial registrado</p></div></div><div id="profile-top-artists" class="profile-top-list"></div></article>
-          <article class="activity-panel"><div class="activity-panel-heading"><div><h3>Tus álbumes favoritos</h3><p>Top de todo tu historial registrado</p></div></div><div id="profile-top-albums" class="profile-top-list"></div></article>
+          <article class="activity-panel"><div class="activity-panel-heading"><div><h3>Tus canciones favoritas</h3><p>Top del periodo seleccionado</p></div></div><div id="profile-top-songs" class="profile-top-list"></div></article>
+          <article class="activity-panel"><div class="activity-panel-heading"><div><h3>Tus artistas favoritos</h3><p>Top del periodo seleccionado</p></div></div><div id="profile-top-artists" class="profile-top-list"></div></article>
+          <article class="activity-panel"><div class="activity-panel-heading"><div><h3>Tus álbumes favoritos</h3><p>Top del periodo seleccionado</p></div></div><div id="profile-top-albums" class="profile-top-list"></div></article>
         </div>
         <article class="profile-recap-panel activity-panel">
           <div class="activity-panel-heading"><div><h3>Tu recap personal</h3><p>Una tarjeta hecha con tus escuchas recientes, sin datos de la otra cuenta.</p></div><button class="export-btn" id="profile-download" type="button">Descargar imagen</button></div>
@@ -252,12 +265,6 @@
 
     <section class="controls-section" id="controls-section" hidden>
       <div class="scope-period-row">
-        <div class="pills" id="period-pills">
-          <button data-dias="1">Today</button>
-          <button data-dias="7" class="active">7D</button>
-          <button data-dias="30">30D</button>
-          <button data-dias="all">All</button>
-        </div>
         <div class="pills" id="scope-pills" hidden>
           <!-- generado por JS: All + una pill por usuario -->
         </div>

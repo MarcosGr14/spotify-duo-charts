@@ -3,6 +3,8 @@ const state = {
   scope: 'global',
   usuarioId: null,
   dias: 7,
+  anio: '',
+  rango: null,
   tipo: 'canciones',
   usuarios: [],
   offset: 0,
@@ -37,7 +39,70 @@ function vistaFetch(url, nombre) {
 }
 
 const LIMITE_POR_PAGINA = 20;
-const DIAS_TODO_EL_TIEMPO = 36500; // ~100 años, reutiliza las mismas queries del backend
+const PERIODOS = { 1: 'hoy', 7: '7d', 30: '30d', 365: '1y', all: 'all' };
+const filtroAnio = document.getElementById('filter-year');
+const rangoVisible = document.getElementById('filter-range');
+
+function parametrosRango(params = new URLSearchParams()) {
+  params.set('periodo', PERIODOS[state.dias]);
+  if (state.anio) params.set('anio', state.anio);
+  return params;
+}
+
+async function actualizarRango() {
+  const signal = nuevoGrupo('rango');
+  rangoVisible.textContent = 'Consultando rango…';
+  try {
+    const res = await fetch(`/api/rango?${parametrosRango()}`, { signal });
+    if (!res.ok) throw new Error('Rango no disponible');
+    const rango = await res.json();
+    if (signal.aborted) return;
+    state.rango = rango;
+    rangoVisible.textContent = rango.etiqueta;
+  } catch {
+    if (!signal.aborted) rangoVisible.textContent = 'Rango no disponible';
+  }
+}
+
+function leerFiltrosURL() {
+  const query = new URLSearchParams(location.search);
+  const dias = Object.keys(PERIODOS).find((key) => PERIODOS[key] === query.get('periodo'));
+  state.dias = dias === 'all' ? dias : Number(dias || 7);
+  filtroAnio.value = query.get('anio') || '';
+  state.anio = filtroAnio.value;
+  sincronizarBotonesPeriodo();
+}
+
+function sincronizarBotonesPeriodo() {
+  for (const boton of el.periodPills.querySelectorAll('button')) {
+    const activo = boton.dataset.dias === String(state.dias);
+    boton.classList.toggle('active', activo);
+    boton.setAttribute('aria-pressed', activo);
+  }
+}
+
+async function cargarAnios() {
+  try {
+    const res = await fetch('/api/anios');
+    if (!res.ok) throw new Error('Años no disponibles');
+    for (const anio of await res.json()) filtroAnio.add(new Option(anio, anio));
+  } catch {
+    filtroAnio.disabled = true;
+  }
+}
+
+function aplicarFiltros(guardar = true) {
+  state.rango = null;
+  state.activityMonth = null;
+  if (guardar) {
+    const url = new URL(location.href);
+    url.searchParams.delete('anio');
+    parametrosRango(url.searchParams);
+    if (url.href !== location.href) history.pushState(null, '', url);
+  }
+  sincronizarBotonesPeriodo();
+  switchView(state.view);
+}
 
 const TITULOS_POR_VISTA = {
   songs: { titulo: 'Top Songs', label: 'Title' },
@@ -365,7 +430,7 @@ async function cargarMusicMatch() {
   mostrarEstadoMatch('loading');
 
   try {
-    const resp = await vistaFetch('/api/music-match?dias=7', 'match');
+    const resp = await vistaFetch(`/api/music-match?${parametrosRango()}`, 'match');
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
 
@@ -485,7 +550,7 @@ async function cargarInsights() {
   mostrarEstadoInsights('loading');
 
   try {
-    const resp = await vistaFetch('/api/records?dias=7', 'insights');
+    const resp = await vistaFetch(`/api/records?${parametrosRango()}`, 'insights');
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
 
@@ -571,9 +636,7 @@ function renderFila(item, esAvatar, modoSinComparacion) {
 }
 
 function construirParams(offset) {
-  const modoSinComparacion = state.dias === 'all';
-  const diasParaApi = modoSinComparacion ? DIAS_TODO_EL_TIEMPO : state.dias;
-  const params = new URLSearchParams({ scope: state.scope, dias: diasParaApi, tipo: state.tipo, offset });
+  const params = parametrosRango(new URLSearchParams({ scope: state.scope, tipo: state.tipo, offset }));
   if (state.scope === 'individual' && state.usuarioId) {
     params.set('usuario_id', state.usuarioId);
   }
@@ -623,9 +686,9 @@ async function actualizarChart(reset = true) {
     el.loadMoreBtn.disabled = false;
 
     const esAvatar = state.tipo === 'artistas';
-    const modoSinComparacion = state.dias === 'all';
+    const modoSinComparacion = state.dias === 'all' && !state.anio;
     const { titulo } = TITULOS_POR_VISTA[state.view] || TITULOS_POR_VISTA.songs;
-    const subtitulo = state.dias === 'all' ? 'All time' : state.dias === 1 ? 'Today' : `${state.dias} days`;
+    const subtitulo = 'Periodo seleccionado';
 
     // El historial puede actualizarse entre páginas: un mismo ID se dibuja una sola vez.
     if (reset) idsChartMostrados.clear();
@@ -700,9 +763,7 @@ async function exportarRankingCSV() {
 
   const parametrosBase = construirParams(0);
   const tipoExportado = parametrosBase.get('tipo');
-  const periodoExportado = parametrosBase.get('dias') === String(DIAS_TODO_EL_TIEMPO)
-    ? 'all-time'
-    : `${parametrosBase.get('dias')}-days`;
+  const periodoExportado = [parametrosBase.get('periodo'), parametrosBase.get('anio')].filter(Boolean).join('-');
   const usuarioExportado = state.usuarios.find((u) => u.id === Number(parametrosBase.get('usuario_id')));
   const alcanceExportado = parametrosBase.get('scope') === 'individual'
     ? (usuarioExportado?.nombre_display || 'individual')
@@ -826,7 +887,7 @@ el.chartList.addEventListener('click', async (e) => {
   fila.after(detalle);
 
   try {
-    const params = new URLSearchParams({ tipo: state.tipo, id: idItem, scope: state.scope });
+    const params = parametrosRango(new URLSearchParams({ tipo: state.tipo, id: idItem, scope: state.scope }));
     if (state.scope === 'individual' && state.usuarioId) {
       params.set('usuario_id', state.usuarioId);
     }
@@ -834,7 +895,7 @@ el.chartList.addEventListener('click', async (e) => {
     const dias = await resp.json();
     detalle.innerHTML = `
       <div class="mini-chart-wrap">
-        <span class="mini-chart-label">Last 14 days</span>
+        <span class="mini-chart-label">Últimos días del periodo</span>
         ${construirMiniGrafico(dias)}
       </div>`;
   } catch (err) {
@@ -859,12 +920,12 @@ async function cargarOverview() {
   cargarInsights();
   cargarActividad();
   try {
-    const params = new URLSearchParams({ scope: 'global', dias: 7, tipo: 'canciones', offset: 0 });
+    const params = parametrosRango(new URLSearchParams({ scope: 'global', tipo: 'canciones', offset: 0 }));
     const resp = await fetch(`/api/charts?${params.toString()}`, { signal });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     if (signal.aborted || state.view !== 'overview') return;
-    renderTop3(data.slice(0, 3), 'Top Songs', '7 days', false, true);
+    renderTop3(data.slice(0, 3), 'Top Songs', 'Periodo seleccionado', false, true);
   } catch (err) {
     if (err.name === 'AbortError') return;
     console.error('Error consultando overview:', err);
@@ -900,7 +961,7 @@ async function cargarActividad() {
       params.set('scope', 'individual');
       params.set('usuario_id', state.activityUserId);
     }
-    const response = await vistaFetch(`/api/activity?${params}`, 'actividad');
+    const response = await vistaFetch(`/api/activity?${parametrosRango(params)}`, 'actividad');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     if (solicitud !== solicitudActividad) return;
@@ -1012,8 +1073,8 @@ function renderUsuariosPerfil() {
   el.profileUsers.innerHTML = state.usuarios.map((usuario) => `<button type="button" data-profile-user="${usuario.id}" class="${usuario.id === state.profileUserId ? 'active' : ''}">${escaparHTML(usuario.nombre_display)}</button>`).join('');
 }
 
-async function pedirRankingPersonal(usuarioId, tipo, dias, limite = 5) {
-  const params = new URLSearchParams({ scope: 'individual', usuario_id: usuarioId, tipo, dias, limit: limite, offset: 0 });
+async function pedirRankingPersonal(usuarioId, tipo) {
+  const params = parametrosRango(new URLSearchParams({ scope: 'individual', usuario_id: usuarioId, tipo, limit: 5 }));
   const response = await vistaFetch(`/api/charts?${params}`, 'perfil');
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
@@ -1033,19 +1094,17 @@ async function cargarPerfil() {
   el.profileError.hidden = true;
   el.profileContent.hidden = true;
   try {
-    const mesActual = await vistaFetch('/api/activity?scope=individual&usuario_id=' + encodeURIComponent(usuarioId), 'perfil');
+    const mesActual = await vistaFetch(`/api/activity?${parametrosRango(new URLSearchParams({ scope: 'individual', usuario_id: usuarioId }))}`, 'perfil');
     if (!mesActual.ok) throw new Error(`HTTP ${mesActual.status}`);
     const actividad = await mesActual.json();
     if (solicitud !== solicitudPerfil) return;
-    const [cancionesAll, artistasAll, albumesAll, canciones30, artistas30] = await Promise.all([
-      pedirRankingPersonal(usuarioId, 'canciones', DIAS_TODO_EL_TIEMPO),
-      pedirRankingPersonal(usuarioId, 'artistas', DIAS_TODO_EL_TIEMPO),
-      pedirRankingPersonal(usuarioId, 'albumes', DIAS_TODO_EL_TIEMPO),
-      pedirRankingPersonal(usuarioId, 'canciones', 30, 1),
-      pedirRankingPersonal(usuarioId, 'artistas', 30, 1)
+    const [cancionesAll, artistasAll, albumesAll] = await Promise.all([
+      pedirRankingPersonal(usuarioId, 'canciones'),
+      pedirRankingPersonal(usuarioId, 'artistas'),
+      pedirRankingPersonal(usuarioId, 'albumes')
     ]);
     if (solicitud !== solicitudPerfil) return;
-    const datos = { usuario, actividad, cancionesAll, artistasAll, albumesAll, canciones30: canciones30[0] || null, artistas30: artistas30[0] || null };
+    const datos = { usuario, actividad, cancionesAll, artistasAll, albumesAll, canciones30: cancionesAll[0] || null, artistas30: artistasAll[0] || null };
     state.profileData = datos;
     renderPerfil(datos);
     el.profileLoading.hidden = true;
@@ -1063,8 +1122,8 @@ function renderListaPersonal(elemento, filas, avatar = false) {
 }
 
 function etiquetaCambioPersonal(item) {
-  if (!item) return 'Sin escuchas en los últimos 30 días';
-  if (item.cambio == null) return 'Nuevo en tu top de 30 días';
+  if (!item) return 'Sin escuchas en el periodo seleccionado';
+  if (item.cambio == null) return 'Nuevo en tu top del periodo';
   if (item.cambio > 0) return `Subió ${item.cambio} ${item.cambio === 1 ? 'posición' : 'posiciones'} en tu top personal`;
   if (item.cambio < 0) return `Bajó ${Math.abs(item.cambio)} ${Math.abs(item.cambio) === 1 ? 'posición' : 'posiciones'} en tu top personal`;
   return 'Mantiene su posición en tu top personal';
@@ -1073,14 +1132,14 @@ function etiquetaCambioPersonal(item) {
 function renderPerfil(datos) {
   const racha = datos.actividad.rachas.find((item) => item.usuario_id === datos.usuario.id) || { racha_actual: 0, mejor_racha: 0, dias_activos: 0 };
   const descubrimiento = datos.actividad.descubrimientos.find((item) => item.usuario_id === datos.usuario.id) || { canciones: { total: 0 }, artistas: { total: 0 } };
-  el.profileStats.innerHTML = `<article class="profile-stat-card"><span>Racha actual</span><strong>${racha.racha_actual}<small> días</small></strong><em>Récord personal: ${racha.mejor_racha} días</em></article><article class="profile-stat-card"><span>Días con música</span><strong>${racha.dias_activos}</strong><em>En todo tu historial registrado</em></article><article class="profile-stat-card"><span>Nuevos registros este mes</span><strong>${descubrimiento.canciones.total + descubrimiento.artistas.total}</strong><em>${descubrimiento.canciones.total} canciones · ${descubrimiento.artistas.total} artistas</em></article>`;
+  el.profileStats.innerHTML = `<article class="profile-stat-card"><span>Racha actual</span><strong>${racha.racha_actual}<small> días</small></strong><em>Récord personal: ${racha.mejor_racha} días</em></article><article class="profile-stat-card"><span>Días con música</span><strong>${racha.dias_activos}</strong><em>En el periodo seleccionado</em></article><article class="profile-stat-card"><span>Nuevos registros este mes</span><strong>${descubrimiento.canciones.total + descubrimiento.artistas.total}</strong><em>${descubrimiento.canciones.total} canciones · ${descubrimiento.artistas.total} artistas</em></article>`;
   renderListaPersonal(el.profileTopSongs, datos.cancionesAll);
   renderListaPersonal(el.profileTopArtists, datos.artistasAll, true);
   renderListaPersonal(el.profileTopAlbums, datos.albumesAll);
   const cancion = datos.canciones30;
   const artista = datos.artistas30;
   const novedades = [...(descubrimiento.canciones.recientes || []).slice(0, 2).map((item) => item.nombre), ...(descubrimiento.artistas.recientes || []).slice(0, 2).map((item) => item.nombre)];
-  el.profileRecapPreview.innerHTML = `<div class="recap-cover"><img src="${imagenSegura(cancion?.portada)}" alt="" crossorigin="anonymous"><span>YOUR SOUND, YOUR STORY</span></div><div class="recap-details"><span class="mono">${escaparHTML(datos.usuario.nombre_display)} · ${escaparHTML(datos.actividad.mes)}</span><h4>Tu música<br>en este momento.</h4><div class="recap-feature"><small>CANCIÓN MÁS ESCUCHADA · 30 DÍAS</small><b>${escaparHTML(cancion?.nombre || 'Tu próxima favorita está por llegar')}</b><span>${escaparHTML(cancion?.subtitulo || 'Sigue escuchando para crear tu recap')}</span><em>${cancion ? `${cancion.veces_escuchada} reproducciones · ` : ''}${etiquetaCambioPersonal(cancion)}</em></div><div class="recap-feature"><small>ARTISTA DESTACADO · 30 DÍAS</small><b>${escaparHTML(artista?.nombre || 'Aún sin artista destacado')}</b><em>${artista ? `${artista.veces_escuchada} reproducciones · ` : ''}${etiquetaCambioPersonal(artista)}</em></div><div class="recap-footer"><span>Racha actual <b>${racha.racha_actual} días</b></span><span>Primeros registros <b>${novedades.length ? novedades.map(escaparHTML).join(' · ') : 'Este mes'}</b></span></div></div>`;
+  el.profileRecapPreview.innerHTML = `<div class="recap-cover"><img src="${imagenSegura(cancion?.portada)}" alt="" crossorigin="anonymous"><span>YOUR SOUND, YOUR STORY</span></div><div class="recap-details"><span class="mono">${escaparHTML(datos.usuario.nombre_display)} · ${escaparHTML(datos.actividad.mes)}</span><h4>Tu música<br>en este momento.</h4><div class="recap-feature"><small>CANCIÓN MÁS ESCUCHADA · PERIODO SELECCIONADO</small><b>${escaparHTML(cancion?.nombre || 'Tu próxima favorita está por llegar')}</b><span>${escaparHTML(cancion?.subtitulo || 'Sigue escuchando para crear tu recap')}</span><em>${cancion ? `${cancion.veces_escuchada} reproducciones · ` : ''}${etiquetaCambioPersonal(cancion)}</em></div><div class="recap-feature"><small>ARTISTA DESTACADO · PERIODO SELECCIONADO</small><b>${escaparHTML(artista?.nombre || 'Aún sin artista destacado')}</b><em>${artista ? `${artista.veces_escuchada} reproducciones · ` : ''}${etiquetaCambioPersonal(artista)}</em></div><div class="recap-footer"><span>Racha actual <b>${racha.racha_actual} días</b></span><span>Primeros registros <b>${novedades.length ? novedades.map(escaparHTML).join(' · ') : 'Este mes'}</b></span></div></div>`;
 }
 
 async function cargarImagenRecap(url) {
@@ -1132,7 +1191,7 @@ async function descargarRecap() {
     text(datos.usuario.nombre_display, 78, 215, 62, '#f6f6f8', 800);
     text(`YOUR LISTENING RECAP · ${datos.actividad.mes}`, 78, 270, 22, '#a2a3ad', 500);
     ctx.fillStyle = '#ffffff'; ctx.globalAlpha = .08; ctx.beginPath(); ctx.roundRect(70, 430, 940, 500, 28); ctx.fill(); ctx.globalAlpha = 1;
-    text('TU CANCIÓN DE LOS ÚLTIMOS 30 DÍAS', 110, 500, 20, accent, 700);
+    text('TU CANCIÓN DEL PERIODO', 110, 500, 20, accent, 700);
     text(datos.canciones30?.nombre || 'Sigue escuchando', 110, 580, 40, '#f6f6f8', 800);
     text(datos.canciones30?.subtitulo || 'Tu próxima canción favorita', 110, 625, 23, '#a2a3ad');
     text(`${datos.canciones30?.veces_escuchada || 0} reproducciones · ${etiquetaCambioPersonal(datos.canciones30)}`, 110, 685, 20, '#f6f6f8');
@@ -1226,6 +1285,7 @@ function switchView(view) {
   if (placeholders[view]) el.searchInput.placeholder = placeholders[view];
   cerrarBusqueda(false);
   guardarPreferencias();
+  actualizarRango();
 
   if (view === 'overview') {
     el.nowPlayingSection.hidden = false;
@@ -1267,14 +1327,19 @@ el.mainNav.querySelectorAll('.nav-link').forEach((btn) => {
 // ------------------------------------------------------------
 // Pills de período
 // ------------------------------------------------------------
-el.periodPills.querySelectorAll('button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    el.periodPills.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    state.dias = btn.dataset.dias === 'all' ? 'all' : parseInt(btn.dataset.dias, 10);
-    guardarPreferencias();
-    actualizarChart(true);
-  });
+el.periodPills.addEventListener('click', (event) => {
+  const boton = event.target.closest('button[data-dias]');
+  if (!boton) return;
+  state.dias = boton.dataset.dias === 'all' ? 'all' : Number(boton.dataset.dias);
+  aplicarFiltros();
+});
+filtroAnio.addEventListener('change', () => {
+  state.anio = filtroAnio.value;
+  aplicarFiltros();
+});
+window.addEventListener('popstate', () => {
+  leerFiltrosURL();
+  aplicarFiltros(false);
 });
 
 // ------------------------------------------------------------
@@ -1317,7 +1382,6 @@ function guardarPreferencias() {
   try {
     window.localStorage.setItem(CLAVE_PREFERENCIAS, JSON.stringify({
       view: state.view,
-      dias: state.dias,
       scope: state.scope,
       usuarioId: state.usuarioId
     }));
@@ -1335,17 +1399,12 @@ function restaurarPreferencias() {
     if (['overview', 'songs', 'artists', 'albums', 'profile'].includes(guardadas.view)) {
       state.view = guardadas.view;
     }
-    if ([1, 7, 30, 'all'].includes(guardadas.dias)) state.dias = guardadas.dias;
     const usuario = state.usuarios.find((u) => u.id === Number(guardadas.usuarioId));
     if (guardadas.scope === 'individual' && usuario) {
       state.scope = 'individual';
       state.usuarioId = usuario.id;
     }
 
-    el.periodPills.querySelectorAll('button').forEach((boton) => {
-      const diasBoton = boton.dataset.dias === 'all' ? 'all' : Number(boton.dataset.dias);
-      boton.classList.toggle('active', diasBoton === state.dias);
-    });
     renderScopePills();
   } catch (err) {
     console.warn('Se ignoraron las preferencias locales guardadas.');
@@ -1395,11 +1454,10 @@ el.searchInput.addEventListener('input', () => {
 // Arranque
 // ------------------------------------------------------------
 async function init() {
-  await cargarUsuarios();
+  await Promise.all([cargarUsuarios(), cargarAnios()]);
   restaurarPreferencias();
-  actualizarTicker();
-  if (state.view === 'overview') cargarOverview();
-  else switchView(state.view);
+  leerFiltrosURL();
+  switchView(state.view);
 
   setInterval(actualizarTicker, 20 * 1000);
   setInterval(() => { if (!document.hidden && state.view === 'overview') actualizarBarrasDeProgreso(); }, 1000);
@@ -1412,6 +1470,7 @@ async function alVolverAlDashboard() {
   await cargarUsuarios();
   refrescandoCuentas = false;
   if (document.hidden) return;
+  if (!state.rango) actualizarRango();
   if (state.view === 'overview') { actualizarTicker(); cargarOverview(); }
   else if (state.view === 'profile') cargarPerfil();
   else actualizarChart(true);

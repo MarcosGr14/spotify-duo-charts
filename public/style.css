@@ -1225,3 +1225,24 @@ button, summary { -webkit-user-select: none; user-select: none; }
   .heat-cell { background-color: var(--border); }
 }
 .top3-card { min-width: 0; }
+
+.time-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 16px 0 24px;
+}
+.time-filters .pills { overflow-x: auto; }
+.time-filters label, #filter-range { color: var(--text-muted); font-size: .8rem; }
+.time-filters select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+#filter-range { flex-basis: 100%; margin: 0; }
+.time-filters :focus-visible { outline: 2px solid var(--accent-fixed); outline-offset: 2px; }
