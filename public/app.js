@@ -620,7 +620,7 @@ el.top3Section.addEventListener('click', (e) => {
 // ------------------------------------------------------------
 function renderFila(item, esAvatar, modoSinComparacion) {
   return `
-    <li class="chart-row" data-id="${Number(item.id)}" role="button" tabindex="0" aria-expanded="false" aria-label="View 14-day trend for ${escaparHTML(item.nombre)}">
+    <li class="chart-row" data-id="${Number(item.id)}" role="button" tabindex="0" aria-expanded="false" aria-label="View listening trend for ${escaparHTML(item.nombre)}">
       <span class="col-pos mono">${Number(item.posicion) || ''}</span>
       <div class="track-cell">
         <img class="track-art${esAvatar ? ' avatar' : ''}" src="${imagenSegura(item.portada)}" alt="" loading="lazy" />
@@ -1123,6 +1123,7 @@ function renderListaPersonal(elemento, filas, avatar = false) {
 
 function etiquetaCambioPersonal(item) {
   if (!item) return 'Sin escuchas en el periodo seleccionado';
+  if (state.dias === 'all' && !state.anio) return 'En tu top histórico';
   if (item.cambio == null) return 'Nuevo en tu top del periodo';
   if (item.cambio > 0) return `Subió ${item.cambio} ${item.cambio === 1 ? 'posición' : 'posiciones'} en tu top personal`;
   if (item.cambio < 0) return `Bajó ${Math.abs(item.cambio)} ${Math.abs(item.cambio) === 1 ? 'posición' : 'posiciones'} en tu top personal`;

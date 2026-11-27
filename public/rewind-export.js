@@ -3,10 +3,17 @@
   const png = document.getElementById('rewind-png');
   const todas = document.getElementById('rewind-all');
   const compartir = document.getElementById('rewind-share');
+  const video = document.getElementById('rewind-video');
   const status = document.getElementById('rewind-export-status');
   const n = new Intl.NumberFormat('es-PA');
   compartir.hidden = !navigator.share || !navigator.canShare;
-  let actual, ocupado = false;
+  const opcionesVideo = [
+    'video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm',
+    'video/mp4;codecs=avc1.42001E', 'video/mp4'
+  ];
+  const formatoVideo = typeof HTMLCanvasElement.prototype.captureStream === 'function'
+    && typeof MediaRecorder !== 'undefined' && opcionesVideo.find((tipo) => MediaRecorder.isTypeSupported(tipo));
+  let actual, ocupado = false, captura;
 
   function canvasRewind() {
     const canvas = document.createElement('canvas');
@@ -15,10 +22,12 @@
     return canvas;
   }
 
-  async function portada(url) {
+  async function portada(url, signal) {
     if (!url) return null;
     try {
-      const res = await fetch('/api/img?u=' + encodeURIComponent(url), { signal: AbortSignal.timeout(6500) });
+      const timeout = AbortSignal.timeout(6500);
+      const res = await fetch('/api/img?u=' + encodeURIComponent(url),
+        { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
       if (res.ok) return await createImageBitmap(await res.blob());
     } catch {}
     return null;
@@ -132,7 +141,7 @@
   }
 
   function actualizarBotones() {
-    for (const boton of [png, todas, compartir]) boton.disabled = ocupado || !actual?.slide;
+    for (const boton of [png, todas, compartir, video]) boton.disabled = ocupado || !actual?.slide;
   }
 
   async function exportar(fn) {
@@ -166,6 +175,101 @@
       files.push(await crearPNG(slide, anio, i));
     }
     descargar(await zipPNGs(files), `rewind-${anio}.zip`);
+  }));
+
+  function grabar(canvas, slides, anio, imagenes, signal) {
+    const duracion = 2600;
+    const stream = canvas.captureStream(30);
+    return new Promise((resolve, reject) => {
+      let recorder, cuadro;
+      const trozos = [];
+      const ctx = canvas.getContext('2d');
+      const limpiar = () => {
+        cancelAnimationFrame(cuadro);
+        stream.getTracks().forEach((track) => track.stop());
+        signal.removeEventListener('abort', cancelar);
+      };
+      function cancelar() {
+        if (recorder?.state === 'recording') recorder.stop();
+        limpiar();
+        reject(signal.reason);
+      }
+
+      try {
+        recorder = new MediaRecorder(stream, { mimeType: formatoVideo, videoBitsPerSecond: 4500000 });
+        recorder.ondataavailable = ({ data }) => { if (data.size) trozos.push(data); };
+        recorder.onerror = () => {
+          limpiar();
+          reject(new Error('Error del grabador'));
+        };
+        recorder.onstop = () => {
+          limpiar();
+          const blob = new Blob(trozos, { type: recorder.mimeType || formatoVideo });
+          if (blob.size) resolve(blob);
+          else reject(new Error('Video vacío'));
+        };
+        signal.throwIfAborted();
+        signal.addEventListener('abort', cancelar, { once: true });
+        recorder.start(1000);
+        const primero = performance.now();
+        let indiceAnterior = -1;
+        const animar = (ahora) => {
+          if (recorder.state !== 'recording') return;
+          try {
+            const transcurrido = Math.max(0, ahora - primero);
+            if (transcurrido >= slides.length * duracion) {
+              recorder.stop();
+              return;
+            }
+            const indice = Math.floor(transcurrido / duracion);
+            if (indice !== indiceAnterior) {
+              dibujar(canvas, slides[indice], anio, imagenes[indice]);
+              status.textContent = `Grabando historia ${indice + 1} de ${slides.length}…`;
+              indiceAnterior = indice;
+            }
+            ctx.fillStyle = '#4a3442';
+            ctx.fillRect(90, 1820, 900, 6);
+            ctx.fillStyle = '#ff8e98';
+            ctx.fillRect(90, 1820, 900 * transcurrido / (slides.length * duracion), 6);
+            cuadro = requestAnimationFrame(animar);
+          } catch (err) {
+            limpiar();
+            reject(err);
+          }
+        };
+        animar(primero);
+      } catch (err) {
+        limpiar();
+        reject(err);
+      }
+    });
+  }
+
+  dialogo.addEventListener('close', () => captura?.abort());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && captura) {
+      captura.abort(Object.assign(new Error(), { userMessage: 'La grabación se detuvo al salir de la pestaña. Inténtalo de nuevo con Rewind abierto.' }));
+    }
+  });
+
+  video.addEventListener('click', () => exportar(async ({ slides, anio }) => {
+    if (!formatoVideo) {
+      throw Object.assign(new Error(), { userMessage: 'Este navegador no puede grabar video. Puedes descargar las imágenes.' });
+    }
+    captura = new AbortController();
+    const imagenes = [];
+    try {
+      for (const slide of slides) {
+        captura.signal.throwIfAborted();
+        imagenes.push(await portada(slide.imagen, captura.signal));
+      }
+      const blob = await grabar(canvasRewind(), slides, anio, imagenes, captura.signal);
+      const extension = blob.type.startsWith('video/mp4') ? 'mp4' : 'webm';
+      descargar(blob, `rewind-${anio}.${extension}`);
+    } finally {
+      imagenes.forEach((imagen) => imagen?.close());
+      captura = null;
+    }
   }));
 
   // Compartir requiere activación del usuario. Si se pierde durante el render,

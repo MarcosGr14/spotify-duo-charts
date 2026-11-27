@@ -95,7 +95,7 @@ async function obtenerRewind(anio, consultarRanking, database = db, ahora = new 
   if (!porBase.has(database)) porBase.set(database, new Map());
   const cache = porBase.get(database);
   const vigente = cache.get(clave);
-  if (vigente && vigente.hasta > +ahora) return vigente.promesa;
+  if (vigente?.parcial === parcial && vigente.hasta > +ahora) return vigente.promesa;
 
   const calcular = async () => {
     if (!parcial) {
@@ -109,15 +109,15 @@ async function obtenerRewind(anio, consultarRanking, database = db, ahora = new 
     }
     return valor;
   };
-  const entrada = { hasta: Infinity, promesa: calcular() };
+  const entrada = { parcial, hasta: Infinity, promesa: calcular() };
   cache.set(clave, entrada);
   try {
     const valor = await entrada.promesa;
     if (parcial) entrada.hasta = +ahora + 60000;
-    else cache.delete(clave);
+    else if (cache.get(clave) === entrada) cache.delete(clave);
     return valor;
   } catch (err) {
-    cache.delete(clave);
+    if (cache.get(clave) === entrada) cache.delete(clave);
     throw err;
   }
 }

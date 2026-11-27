@@ -68,3 +68,11 @@ Proyecto personal e independiente. No está afiliado a Spotify ni respaldado por
 ## App instalable
 
 Duo Charts también está preparada para instalarse como PWA, conservando la web y los mismos datos. Android ofrece la instalación desde Chrome; en iPhone se añade desde Compartir en Safari. Los rankings y las escuchas necesitan conexión. Consulta la [guía de instalación y mantenimiento](docs/PWA.md).
+
+## Filtros de escucha y Rewind
+
+El filtro de periodo y el selector de año se comparten entre las cinco vistas. La URL permite conservar la selección, como en `?periodo=7d&anio=2026`. Hoy conserva la ventana móvil de un día del dashboard. La ventana cruza años cuando se selecciona «Todos los años». Con un año concreto, los rankings se recortan a ese año y el calendario muestra un mes a la vez dentro del rango.
+
+Rewind resume las dos cuentas y permite elegir una de ellas. Los minutos se estiman sumando la duración de las pistas con datos disponibles. Cada historia se puede descargar como PNG, o todas juntas como ZIP. El video se genera en el navegador, sin audio, mientras la pestaña está abierta. Compartir imágenes y grabar video dependen de las capacidades del navegador.
+
+No hay variables de entorno nuevas ni migraciones para esta funcionalidad. Se reutilizan `canciones.duracion_ms`, el índice de usuario y fecha y `app_private.runtime`. El primer acceso a cada año cerrado guarda una instantánea en esa tabla. Si se incorpora historial de un año cerrado después de crear su Rewind, su instantánea seguirá mostrando el resumen anterior hasta que se invalide específicamente esa entrada.

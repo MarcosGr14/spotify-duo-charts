@@ -391,7 +391,7 @@ router.get('/historial-item', async (req, res) => {
       .replace('GROUP BY dia', 'AND ($3::timestamptz IS NULL OR reproducido_en >= $3) AND reproducido_en <= $4 GROUP BY dia');
     const { rows } = rango ? await db.query(conRango, [id, usuarioId, rango.desde, rango.hasta, ZONA_HORARIA])
       : await db.query(sql, [id, usuarioId]);
-    res.json(rows);
+    res.json(rango ? rows : rows.map((fila) => ({ ...fila, plays: String(fila.plays) })));
   } catch (err) {
     console.error('Error en /api/historial-item:', resumenError(err));
     Sentry.captureException(err, { tags: { ruta: '/api/historial-item' } });

@@ -50,7 +50,7 @@ function resolverRango({ periodo, anio, ahora = new Date(), zona = ZONA_HORARIA 
   let hastaPrev = null;
   if (desde && periodo !== 'all') {
     hastaPrev = desde;
-    desdePrev = new Date(+desde - (+hasta - +desde + 1));
+    desdePrev = new Date(+desde - Math.max(1, +hasta - +desde));
   } else if (inicioAnio) {
     desdePrev = aUTC(new Date(Date.UTC(anio - 1, 0, 1)));
     const ultimoDiaPrevio = new Date(Date.UTC(anio - 1, finCivil.getUTCMonth() + 1, 0)).getUTCDate();
