@@ -1219,7 +1219,12 @@ button, summary { -webkit-user-select: none; user-select: none; }
   margin: 0 0 14px;
 }
 .time-filters + section { margin-top: clamp(16px, 2vw, 24px); }
-.time-filters .pills { min-width: 0; }
+.time-filters .pills { min-width: 0; margin-inline-end: auto; }
+.time-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .filter-year select,
 .rewind-toolbar select {
   min-height: 44px;
@@ -1243,6 +1248,7 @@ button, summary { -webkit-user-select: none; user-select: none; }
 
 @media (max-width: 620px) {
   .time-filters { gap: 4px 6px; }
+  .time-filter-actions { gap: 6px; }
   .time-filters .pills {
     flex: 1 0 100%;
     justify-content: space-between;
@@ -1250,6 +1256,9 @@ button, summary { -webkit-user-select: none; user-select: none; }
   }
   .time-filters .pills button { flex: 1 1 auto; padding-inline: 6px; }
   #filter-range { flex: 1 0 100%; padding-right: 3px; }
+}
+@media (min-width: 621px) and (max-width: 720px) {
+  .time-filters .pills button { padding-inline: 10px; }
 }
 @media (min-width: 355px) and (max-width: 620px) {
   #filter-range {
