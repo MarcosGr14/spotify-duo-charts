@@ -58,6 +58,7 @@
     anterior.disabled = !slide || indice === 0;
     siguiente.disabled = !slide || indice === slides.length - 1;
     story.replaceChildren();
+    dialogo.dispatchEvent(new CustomEvent('rewind:slide', { detail: { slide, slides, indice, anio: datos?.anio } }));
     if (!slide) return;
     const panel = elemento('article', '', 'rewind-slide');
     if (slide.imagen) {
@@ -96,7 +97,6 @@
     if (slide.detalle) panel.append(elemento('p', slide.detalle));
     story.append(panel);
     status.textContent = (indice + 1) + ' de ' + slides.length;
-    dialogo.dispatchEvent(new Event('rewind:slide'));
   }
 
   function cambiar(i) {

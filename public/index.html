@@ -345,8 +345,15 @@
       <button type="button" id="rewind-pause" class="export-btn" aria-pressed="false">Pausar</button>
       <button type="button" id="rewind-next" class="export-btn">Siguiente</button>
     </footer>
+    <div class="rewind-toolbar rewind-exports">
+      <button type="button" id="rewind-png" class="export-btn" disabled>Descargar PNG</button>
+      <button type="button" id="rewind-all" class="export-btn" disabled>Descargar todas</button>
+      <button type="button" id="rewind-share" class="export-btn" hidden disabled>Compartir PNG</button>
+      <p id="rewind-export-status" role="status"></p>
+    </div>
   </dialog>
   <script src="/app.js"></script>
+  <script src="/rewind-export.js"></script>
   <script src="/rewind.js"></script>
 </body>
 </html>

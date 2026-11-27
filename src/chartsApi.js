@@ -10,6 +10,7 @@ const { ZONA_HORARIA } = require('./config');
 const { obtenerRewind } = require('./rewind');
 const { rangoDeConsulta, relojLocal } = require('./rango');
 const router = express.Router();
+router.get('/img', require('./imageProxy').crearProxyImagen());
 
 router.get('/anios', async (_req, res) => {
   try {

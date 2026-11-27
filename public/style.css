@@ -1301,3 +1301,6 @@ button, summary { -webkit-user-select: none; user-select: none; }
 @media (prefers-reduced-motion: reduce) {
   .rewind-slide, .rewind-barras i { animation: none; }
 }
+.rewind-exports { margin-top: 12px; }
+#rewind-export-status { flex-basis: 100%; margin: 0; font-size: .8rem; color: var(--text-muted); }
+#rewind-export-status:empty { display: none; }
