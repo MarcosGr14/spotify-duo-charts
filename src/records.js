@@ -12,12 +12,12 @@ const { ZONA_HORARIA } = require('./config');
 // duplicaría sus plays (cada reproducción matchea 2 filas). Acá el
 // conteo de plays se cierra ANTES de traer el artista.
 // ------------------------------------------------------------
-async function reproduccionesPorCancionConArtista(dias, database) {
+async function reproduccionesPorCancionConArtista(dias, database, rango) {
   const { rows } = await database.query(
     `WITH plays_por_cancion AS (
        SELECT r.usuario_id, r.cancion_id, COUNT(*)::int AS plays
        FROM reproducciones r
-       WHERE r.reproducido_en >= now() - make_interval(days => $1)
+       WHERE (${rango ? '($1::timestamptz IS NULL OR r.reproducido_en >= $1) AND r.reproducido_en <= $2::timestamptz' : 'r.reproducido_en >= now() - make_interval(days => $1)'})
        GROUP BY r.usuario_id, r.cancion_id
      ),
      artistas_por_cancion AS (
@@ -31,7 +31,7 @@ async function reproduccionesPorCancionConArtista(dias, database) {
      JOIN canciones c ON c.id = p.cancion_id
      LEFT JOIN albumes al ON al.id = c.album_id
      LEFT JOIN artistas_por_cancion apc ON apc.cancion_id = p.cancion_id`,
-    [dias]
+    rango ? [rango.desde, rango.hasta] : [dias]
   );
   return rows;
 }
@@ -85,14 +85,14 @@ function calcularMostObsessedTrack(filasCanciones, u1Id, u2Id) {
 // persona. Empate (mismos plays nocturnos, > 0): gana u1 por
 // convención determinista explícita.
 // ------------------------------------------------------------
-async function reproduccionesNocturnasPorUsuario(dias, database, zonaHoraria) {
+async function reproduccionesNocturnasPorUsuario(dias, database, zonaHoraria, rango) {
   const { rows } = await database.query(
     `SELECT r.usuario_id, COUNT(*)::int AS plays
      FROM reproducciones r
-     WHERE r.reproducido_en >= now() - make_interval(days => $1)
+     WHERE (${rango ? '($1::timestamptz IS NULL OR r.reproducido_en >= $1) AND r.reproducido_en <= $3::timestamptz' : 'r.reproducido_en >= now() - make_interval(days => $1)'})
        AND EXTRACT(HOUR FROM (r.reproducido_en AT TIME ZONE $2)) < 6
      GROUP BY r.usuario_id`,
-    [dias, zonaHoraria]
+    rango ? [rango.desde, zonaHoraria, rango.hasta] : [dias, zonaHoraria]
   );
   return rows;
 }
@@ -181,7 +181,7 @@ function calcularSharedObsession(filasCanciones, u1Id, u2Id) {
 // producción) igual que calcularMusicMatch — la ruta /api/records NO
 // pasa el segundo argumento, así que producción no cambia.
 // ------------------------------------------------------------
-async function calcularRecords(dias, database = db) {
+async function calcularRecords(dias, database = db, rango = null) {
   const { rows: usuarios } = await database.query(
     'SELECT id, nombre_display FROM usuarios_spotify ORDER BY id LIMIT 2'
   );
@@ -193,8 +193,8 @@ async function calcularRecords(dias, database = db) {
   const [u1, u2] = usuarios;
 
   const [filasCanciones, filasNocturnas] = await Promise.all([
-    reproduccionesPorCancionConArtista(dias, database),
-    reproduccionesNocturnasPorUsuario(dias, database, ZONA_HORARIA)
+    reproduccionesPorCancionConArtista(dias, database, rango),
+    reproduccionesNocturnasPorUsuario(dias, database, ZONA_HORARIA, rango)
   ]);
 
   const mostObsessedTrack = calcularMostObsessedTrack(filasCanciones, u1.id, u2.id);

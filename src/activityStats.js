@@ -1,5 +1,6 @@
 const db = require('./db');
 const { ZONA_HORARIA } = require('./config');
+const { relojLocal } = require('./rango');
 
 const SQL_CALENDARIO = `
   WITH por_cancion_dia AS (
@@ -284,28 +285,40 @@ function agruparNovedades(filas, tipo) {
   return [...agrupado.values()].map((item) => ({ ...item, tipo }));
 }
 
-async function calcularActividad({ mes, usuarioId = null }, database = db) {
+async function calcularActividad({ mes, usuarioId = null, rango = null }, database = db) {
   const { rows: usuarios } = await database.query(
     'SELECT id, nombre_display FROM usuarios_spotify ORDER BY id LIMIT 2'
   );
   const usuarioSeleccionado = usuarios.find((usuario) => usuario.id === Number(usuarioId));
   const filtroUsuario = usuarioSeleccionado ? usuarioSeleccionado.id : null;
-  const mesSeleccionado = mes || obtenerMesActual(ZONA_HORARIA);
+  const fechaFin = rango ? relojLocal(ZONA_HORARIA).local(rango.hasta) : null;
+  const mesSeleccionado = mes || fechaFin?.slice(0, 7) || obtenerMesActual(ZONA_HORARIA);
   const { inicio, siguiente } = rangoMes(mesSeleccionado);
 
+  const filtros = rango ? [rango.desde, rango.hasta] : [];
+  // Conserva el mes del calendario y recorta sus eventos al rango seleccionado.
+  function mensual(sql, params) {
+    if (!rango) return database.query(sql, params);
+    const desde = `GREATEST(($1::date::timestamp AT TIME ZONE $3), $${params.length + 1}::timestamptz)`;
+    const hasta = `LEAST(($2::date::timestamp AT TIME ZONE $3), $${params.length + 2}::timestamptz + interval '1 millisecond')`;
+    return database.query(sql.replaceAll('($1::date::timestamp AT TIME ZONE $3)', desde)
+      .replaceAll('($2::date::timestamp AT TIME ZONE $3)', hasta), [...params, ...filtros]);
+  }
   const [calendario, mapa, diasActivos, nuevasCanciones, nuevosArtistas, hoy] = await Promise.all([
-    database.query(SQL_CALENDARIO, [inicio, siguiente, ZONA_HORARIA, filtroUsuario]),
-    database.query(SQL_MAPA_HORARIO, [inicio, siguiente, ZONA_HORARIA, filtroUsuario]),
-    database.query(SQL_DIAS_ACTIVOS, [filtroUsuario, ZONA_HORARIA]),
-    database.query(SQL_PRIMERAS_CANCIONES, [inicio, siguiente, ZONA_HORARIA, filtroUsuario]),
-    database.query(SQL_PRIMEROS_ARTISTAS, [inicio, siguiente, ZONA_HORARIA, filtroUsuario]),
+    mensual(SQL_CALENDARIO, [inicio, siguiente, ZONA_HORARIA, filtroUsuario]),
+    mensual(SQL_MAPA_HORARIO, [inicio, siguiente, ZONA_HORARIA, filtroUsuario]),
+    database.query(rango ? SQL_DIAS_ACTIVOS.replace(
+      'WHERE ($1', 'WHERE ($3::timestamptz IS NULL OR r.reproducido_en >= $3) AND r.reproducido_en <= $4::timestamptz AND ($1'
+    ) : SQL_DIAS_ACTIVOS, [filtroUsuario, ZONA_HORARIA, ...filtros]),
+    mensual(SQL_PRIMERAS_CANCIONES, [inicio, siguiente, ZONA_HORARIA, filtroUsuario]),
+    mensual(SQL_PRIMEROS_ARTISTAS, [inicio, siguiente, ZONA_HORARIA, filtroUsuario]),
     database.query("SELECT to_char(now() AT TIME ZONE $1, 'YYYY-MM-DD') AS fecha", [ZONA_HORARIA])
   ]);
 
   const rachas = diasActivos.rows.map((fila) => ({
     usuario_id: fila.usuario_id,
     nombre_display: usuarios.find((usuario) => usuario.id === fila.usuario_id)?.nombre_display || 'Cuenta',
-    ...calcularRacha(fila.dias, hoy.rows[0].fecha)
+    ...calcularRacha(fila.dias, fechaFin?.slice(0, 10) || hoy.rows[0].fecha)
   }));
 
   const descubrimientos = usuarios
@@ -321,7 +334,7 @@ async function calcularActividad({ mes, usuarioId = null }, database = db) {
 
   let duo = null;
   if (!filtroUsuario && usuarios.length >= 2) {
-    const resultadoDuo = await database.query(SQL_DUO, [
+    const resultadoDuo = await mensual(SQL_DUO, [
       inicio, siguiente, ZONA_HORARIA, usuarios[0].id, usuarios[1].id
     ]);
     duo = {

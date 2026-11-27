@@ -3,6 +3,7 @@ const express = require('express');
 const Sentry = require('@sentry/node');
 const db = require('./db');
 const { ZONA_HORARIA, INTEGRATION_TOKEN } = require('./config');
+const { rangoDeConsulta } = require('./rango');
 const { resumenError } = require('./safeErrors');
 
 const router = express.Router();
@@ -104,9 +105,12 @@ const SQL_DAILY_ARTIST_STREAMS = `
   ORDER BY combined_streams DESC, ar.nombre ASC;
 `;
 
-async function obtenerStreamsDiariosPorArtista(fecha, zonaHoraria, database = db, artistIds = null) {
+async function obtenerStreamsDiariosPorArtista(fecha, zonaHoraria, database = db, artistIds = null, rango = null) {
+  const sql = rango ? SQL_DAILY_ARTIST_STREAMS.replace('WHERE r.usuario_id',
+    'WHERE ($4::timestamptz IS NULL OR r.reproducido_en >= $4) AND r.reproducido_en <= $5 AND r.usuario_id')
+    : SQL_DAILY_ARTIST_STREAMS;
   const [resultadoStreams, resultadoCuentas] = await Promise.all([
-    database.query(SQL_DAILY_ARTIST_STREAMS, [fecha, zonaHoraria, artistIds]),
+    database.query(sql, [fecha, zonaHoraria, artistIds, ...(rango ? [rango.desde, rango.hasta] : [])]),
     database.query(
       'SELECT id, spotify_user_id, nombre_display, necesita_reconexion FROM usuarios_spotify ORDER BY id LIMIT 2'
     )
@@ -120,13 +124,15 @@ async function obtenerStreamsDiariosPorArtista(fecha, zonaHoraria, database = db
 
 // GET /api/integrations/daily-artist-streams?date=YYYY-MM-DD
 router.get('/daily-artist-streams', async (req, res) => {
+  const rango = rangoDeConsulta(req, res, 'all');
+  if (res.headersSent) return;
   let artistIds;
   try { artistIds = parseArtistIds(req.query.artist_ids); } catch(e) { return res.status(400).json({error:e.message}); }
   const fechaParam = req.query.date;
   let fecha = fechaParam;
 
   if (fechaParam) {
-    if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(fechaParam)) {
+    if (!validDate(fechaParam)) {
       return res.status(400).json({
         error: 'Formato de fecha inválido. Debe ser YYYY-MM-DD.'
       });
@@ -136,7 +142,7 @@ router.get('/daily-artist-streams', async (req, res) => {
   }
 
   try {
-    const { accounts, rows } = await obtenerStreamsDiariosPorArtista(fecha, ZONA_HORARIA, db, artistIds);
+    const { accounts, rows } = await obtenerStreamsDiariosPorArtista(fecha, ZONA_HORARIA, db, artistIds, rango);
 
     const records = rows.map((r) => ({
       spotify_artist_id: r.spotify_artist_id,
@@ -187,9 +193,9 @@ const SQL_LIFETIME_ARTIST_STREAMS = `
         WHERE ca.cancion_id=r.cancion_id AND a.spotify_artist_id=ANY($1)))
   ), artist_totals AS (
     SELECT a.spotify_artist_id, a.nombre AS artist_name, a.imagen_url AS image_url,
-      COUNT(*) FILTER (WHERE p.pos=1) AS account_1_streams,
-      COUNT(*) FILTER (WHERE p.pos=2) AS account_2_streams,
-      COUNT(*) AS combined_streams,
+      COUNT(*) FILTER (WHERE p.pos=1)::int AS account_1_streams,
+      COUNT(*) FILTER (WHERE p.pos=2)::int AS account_2_streams,
+      COUNT(*)::int AS combined_streams,
       MIN(p.reproducido_en) AS first_played_at, MAX(p.reproducido_en) AS last_played_at
     FROM plays p
     JOIN (SELECT DISTINCT cancion_id, artista_id FROM cancion_artistas) ca ON ca.cancion_id=p.cancion_id
@@ -203,26 +209,31 @@ const SQL_LIFETIME_ARTIST_STREAMS = `
       'id',id,'spotify_user_id',spotify_user_id,'nombre_display',nombre_display,
       'necesita_reconexion',necesita_reconexion,'position',pos) ORDER BY pos) FROM cuentas), '[]'::jsonb),
     'summary', (SELECT jsonb_build_object(
-      'account_1_streams',COUNT(*) FILTER (WHERE pos=1),
-      'account_2_streams',COUNT(*) FILTER (WHERE pos=2),
-      'combined_streams',COUNT(*),'first_played_at',MIN(reproducido_en),'last_played_at',MAX(reproducido_en)) FROM plays),
-    'total_records', (SELECT COUNT(*) FROM artist_totals),
+      'account_1_streams',COUNT(*) FILTER (WHERE pos=1)::int,
+      'account_2_streams',COUNT(*) FILTER (WHERE pos=2)::int,
+      'combined_streams',COUNT(*)::int,'first_played_at',MIN(reproducido_en),'last_played_at',MAX(reproducido_en)) FROM plays),
+    'total_records', (SELECT COUNT(*)::int FROM artist_totals),
     'records', COALESCE((SELECT jsonb_agg(to_jsonb(a) ORDER BY combined_streams DESC,spotify_artist_id) FROM artist_totals a),'[]'::jsonb)
   ) AS snapshot;
 `;
 
-async function obtenerStreamsHistoricosPorArtista(database = db, artistIds = null, from = null) {
-  const { rows } = await database.query(SQL_LIFETIME_ARTIST_STREAMS, [artistIds,from,ZONA_HORARIA]);
+async function obtenerStreamsHistoricosPorArtista(database = db, artistIds = null, from = null, rango = null) {
+  const sql = rango ? SQL_LIFETIME_ARTIST_STREAMS.replace('WHERE ($2::date',
+    'WHERE ($4::timestamptz IS NULL OR r.reproducido_en >= $4) AND r.reproducido_en <= $5 AND ($2::date')
+    : SQL_LIFETIME_ARTIST_STREAMS;
+  const { rows } = await database.query(sql, [artistIds, from, ZONA_HORARIA, ...(rango ? [rango.desde, rango.hasta] : [])]);
   const snapshot = rows[0].snapshot;
   return { ...snapshot, partial: snapshot.accounts.length < 2 || snapshot.accounts.some((account) => account.necesita_reconexion), timezone: ZONA_HORARIA, filter: {artist_ids:artistIds,from} };
 }
 
 router.get('/lifetime-artist-streams', async (req, res) => {
+  const rango = rangoDeConsulta(req, res, 'all');
+  if (res.headersSent) return;
   let artistIds, from;
   try { artistIds=parseArtistIds(req.query.artist_ids); from=req.query.from || null; if(from && !validDate(from)) throw new Error('Fecha inválida.'); } catch(e) { return res.status(400).json({error:e.message}); }
   try {
     res.set('Cache-Control', 'no-store');
-    res.json(await obtenerStreamsHistoricosPorArtista(db, artistIds, from));
+    res.json(await obtenerStreamsHistoricosPorArtista(db, artistIds, from, rango));
   } catch (err) {
     console.error('Error en /api/integrations/lifetime-artist-streams:', resumenError(err));
     Sentry.captureException(err, { tags: { ruta: '/api/integrations/lifetime-artist-streams' } });
@@ -256,6 +267,8 @@ const SQL_ARTIST_STREAMS_RANGE = `
   ORDER BY competition_date,a.spotify_artist_id;
 `;
 router.get('/artist-streams-range',async(req,res)=>{
+  const rango = rangoDeConsulta(req, res, 'all');
+  if (res.headersSent) return;
   let artistIds;
   const {from,to}=req.query;
   try {
@@ -263,7 +276,10 @@ router.get('/artist-streams-range',async(req,res)=>{
     if(!artistIds || !validDate(from) || !validDate(to) || from>to || Date.parse(to)-Date.parse(from)>730*86400000) throw new Error('Se requiere filtro de artistas y un rango válido de hasta dos años.');
   }catch(e){return res.status(400).json({success:false,error:e.message});}
   try {
-    const {rows}=await db.query(SQL_ARTIST_STREAMS_RANGE,[from,to,artistIds,ZONA_HORARIA]);
+    const sql = rango ? SQL_ARTIST_STREAMS_RANGE.replace('WHERE a.spotify_artist_id',
+      'WHERE ($5::timestamptz IS NULL OR r.reproducido_en >= $5) AND r.reproducido_en <= $6 AND a.spotify_artist_id')
+      : SQL_ARTIST_STREAMS_RANGE;
+    const {rows}=await db.query(sql,[from,to,artistIds,ZONA_HORARIA, ...(rango ? [rango.desde, rango.hasta] : [])]);
     res.json({success:true,from,to,artist_ids:artistIds,timezone:ZONA_HORARIA,records:rows,synced_at:new Date().toISOString()});
   }catch(e){Sentry.captureException(e, { tags: { ruta: '/api/integrations/artist-streams-range' } });res.status(500).json({success:false,error:'No se pudo consultar el rango de reproducciones.'});}
 });

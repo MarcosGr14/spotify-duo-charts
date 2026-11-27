@@ -6,7 +6,29 @@ const { calcularMusicMatch } = require('./musicMatch');
 const { calcularRecords } = require('./records');
 const { calcularActividad } = require('./activityStats');
 
+const { ZONA_HORARIA } = require('./config');
+const { rangoDeConsulta, relojLocal } = require('./rango');
 const router = express.Router();
+
+router.get('/anios', async (_req, res) => {
+  try {
+    const { rows: [fecha] } = await db.query(
+      'SELECT EXTRACT(YEAR FROM MIN(reproducido_en) AT TIME ZONE $1)::int AS primero FROM reproducciones',
+      [ZONA_HORARIA]
+    );
+    const actual = Number(relojLocal(ZONA_HORARIA).local(new Date()).slice(0, 4));
+    const primero = Math.min(actual, Math.max(2000, fecha.primero ?? actual));
+    res.json(Array.from({ length: actual - primero + 1 }, (_, i) => actual - i));
+  } catch (err) {
+    Sentry.captureException(err, { tags: { ruta: '/api/anios' } });
+    res.status(500).json({ error: 'No se pudieron consultar los años.' });
+  }
+});
+
+router.get('/rango', (req, res) => {
+  const rango = rangoDeConsulta(req, res);
+  if (!res.headersSent) res.json(rango);
+});
 
 // ------------------------------------------------------------
 // GET /api/currently-playing
@@ -212,6 +234,20 @@ const QUERIES_POR_TIPO = {
   albumes: QUERY_ALBUMES
 };
 
+const QUERIES_CON_RANGO = Object.fromEntries(Object.entries(QUERIES_POR_TIPO).map(([tipo, sql]) => [
+  tipo,
+  sql.replace('r.reproducido_en >= now() - make_interval(days => $1 * 2)', 'r.reproducido_en >= $6::timestamptz')
+    .replace('r.reproducido_en < now() - make_interval(days => $1)', 'r.reproducido_en < $7::timestamptz')
+    .replace('r.reproducido_en >= now() - make_interval(days => $1)',
+      '($1::timestamptz IS NULL OR r.reproducido_en >= $1) AND r.reproducido_en <= $8::timestamptz')
+]));
+
+function consultarRanking(tipo, rango, usuarioId, limit, offset, busqueda, database = db) {
+  return database.query(QUERIES_CON_RANGO[tipo], [
+    rango.desde, usuarioId, limit, offset, busqueda, rango.desdePrev, rango.hastaPrev, rango.hasta
+  ]);
+}
+
 // ------------------------------------------------------------
 // GET /api/charts
 // ------------------------------------------------------------
@@ -230,10 +266,13 @@ router.get('/charts', async (req, res) => {
     ? Math.min(limiteSolicitado, 5001)
     : 20;
   const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
-  const busqueda = req.query.busqueda && req.query.busqueda.trim() ? req.query.busqueda.trim() : null;
+  const busqueda = typeof req.query.busqueda === 'string' ? req.query.busqueda.trim() || null : null;
 
+  const rango = rangoDeConsulta(req, res);
+  if (res.headersSent) return;
   try {
-    const { rows } = await db.query(QUERIES_POR_TIPO[tipo], [dias, usuarioId, limit, offset, busqueda]);
+    const { rows } = rango ? await consultarRanking(tipo, rango, usuarioId, limit, offset, busqueda)
+      : await db.query(QUERIES_POR_TIPO[tipo], [dias, usuarioId, limit, offset, busqueda]);
 
     const resultado = rows.map((r) => ({
       ...r,
@@ -272,7 +311,7 @@ const QUERY_HISTORIAL_CANCION = `
   SELECT gs::date AS fecha, COALESCE(cnt.plays, 0) AS plays
   FROM generate_series(now()::date - interval '13 days', now()::date, interval '1 day') gs
   LEFT JOIN (
-    SELECT date_trunc('day', reproducido_en) AS dia, COUNT(*) AS plays
+    SELECT date_trunc('day', reproducido_en) AS dia, COUNT(*)::int AS plays
     FROM reproducciones
     WHERE cancion_id = $1 AND ($2::int IS NULL OR usuario_id = $2::int)
     GROUP BY dia
@@ -284,7 +323,7 @@ const QUERY_HISTORIAL_ARTISTA = `
   SELECT gs::date AS fecha, COALESCE(cnt.plays, 0) AS plays
   FROM generate_series(now()::date - interval '13 days', now()::date, interval '1 day') gs
   LEFT JOIN (
-    SELECT date_trunc('day', r.reproducido_en) AS dia, COUNT(*) AS plays
+    SELECT date_trunc('day', r.reproducido_en) AS dia, COUNT(*)::int AS plays
     FROM reproducciones r
     JOIN cancion_artistas ca ON ca.cancion_id = r.cancion_id
     WHERE ca.artista_id = $1 AND ($2::int IS NULL OR r.usuario_id = $2::int)
@@ -297,7 +336,7 @@ const QUERY_HISTORIAL_ALBUM = `
   SELECT gs::date AS fecha, COALESCE(cnt.plays, 0) AS plays
   FROM generate_series(now()::date - interval '13 days', now()::date, interval '1 day') gs
   LEFT JOIN (
-    SELECT date_trunc('day', r.reproducido_en) AS dia, COUNT(*) AS plays
+    SELECT date_trunc('day', r.reproducido_en) AS dia, COUNT(*)::int AS plays
     FROM reproducciones r
     JOIN canciones c ON c.id = r.cancion_id
     WHERE c.album_id = $1 AND ($2::int IS NULL OR r.usuario_id = $2::int)
@@ -313,7 +352,7 @@ const QUERIES_HISTORIAL = {
 };
 
 router.get('/historial-item', async (req, res) => {
-  const tipo = QUERIES_HISTORIAL[req.query.tipo] ? req.query.tipo : 'canciones';
+  const tipo = Object.hasOwn(QUERIES_HISTORIAL, req.query.tipo) ? req.query.tipo : 'canciones';
   const id = parseInt(req.query.id, 10);
   const scope = req.query.scope === 'individual' ? 'individual' : 'global';
   const usuarioId =
@@ -325,8 +364,16 @@ router.get('/historial-item', async (req, res) => {
     return res.status(400).json({ error: 'Falta el id del ítem.' });
   }
 
+  const rango = rangoDeConsulta(req, res);
+  if (res.headersSent) return;
   try {
-    const { rows } = await db.query(QUERIES_HISTORIAL[tipo], [id, usuarioId]);
+    const sql = QUERIES_HISTORIAL[tipo];
+    const conRango = sql.replace("now()::date - interval '13 days', now()::date",
+      "GREATEST(($4::timestamptz AT TIME ZONE $5)::date - 13, ($3::timestamptz AT TIME ZONE $5)::date), ($4 AT TIME ZONE $5)::date")
+      .replace(/date_trunc\('day', (r\.)?reproducido_en\)/, (_, alias = '') => "date_trunc('day', " + alias + 'reproducido_en AT TIME ZONE $5)')
+      .replace('GROUP BY dia', 'AND ($3::timestamptz IS NULL OR reproducido_en >= $3) AND reproducido_en <= $4 GROUP BY dia');
+    const { rows } = rango ? await db.query(conRango, [id, usuarioId, rango.desde, rango.hasta, ZONA_HORARIA])
+      : await db.query(sql, [id, usuarioId]);
     res.json(rows);
   } catch (err) {
     console.error('Error en /api/historial-item:', resumenError(err));
@@ -341,8 +388,10 @@ router.get('/historial-item', async (req, res) => {
 router.get('/music-match', async (req, res) => {
   const dias = parseInt(req.query.dias, 10) || 7;
 
+  const rango = rangoDeConsulta(req, res);
+  if (res.headersSent) return;
   try {
-    const resultado = await calcularMusicMatch(dias);
+    const resultado = await calcularMusicMatch(dias, db, rango);
     res.json(resultado);
   } catch (err) {
     console.error('Error en /api/music-match:', resumenError(err));
@@ -361,8 +410,10 @@ router.get('/records', async (req, res) => {
   const diasParseado = parseInt(req.query.dias, 10);
   const dias = Number.isFinite(diasParseado) && diasParseado > 0 ? diasParseado : 7;
 
+  const rango = rangoDeConsulta(req, res);
+  if (res.headersSent) return;
   try {
-    const resultado = await calcularRecords(dias);
+    const resultado = await calcularRecords(dias, db, rango);
     res.json(resultado);
   } catch (err) {
     console.error('Error en /api/records:', resumenError(err));
@@ -374,6 +425,8 @@ router.get('/records', async (req, res) => {
 // GET /api/activity?month=YYYY-MM&scope=global|individual&usuario_id=1
 // Estadísticas derivadas del historial existente; no modifica reproducciones.
 router.get('/activity', async (req, res) => {
+  const rango = rangoDeConsulta(req, res);
+  if (res.headersSent) return;
   const mes = req.query.month;
   if (mes && !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
     return res.status(400).json({ error: 'El mes debe tener formato YYYY-MM.' });
@@ -384,7 +437,7 @@ router.get('/activity', async (req, res) => {
 
   try {
     const resultado = await calcularActividad({
-      mes,
+      mes, rango,
       usuarioId: Number.isInteger(usuarioId) ? usuarioId : null
     });
     res.json(resultado);
@@ -395,6 +448,7 @@ router.get('/activity', async (req, res) => {
   }
 });
 
+router.consultarRanking = consultarRanking;
 router.QUERIES_POR_TIPO = QUERIES_POR_TIPO;
 router.QUERIES_HISTORIAL = QUERIES_HISTORIAL;
 

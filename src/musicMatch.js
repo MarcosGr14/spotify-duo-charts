@@ -8,15 +8,15 @@ const db = require('./db');
 // Recibe la conexión por parámetro (dependency injection) en vez de
 // usar siempre el pool de producción de db.js. Así los tests pueden
 // pasarle un Pool apuntando a TEST_DATABASE_URL sin tocar producción.
-async function reproduccionesPorArtista(dias, database) {
+async function reproduccionesPorArtista(dias, database, rango) {
   const { rows } = await database.query(
     `SELECT r.usuario_id, ca.artista_id, ar.nombre, ar.imagen_url, COUNT(*)::int AS plays
      FROM reproducciones r
      JOIN cancion_artistas ca ON ca.cancion_id = r.cancion_id
      JOIN artistas ar ON ar.id = ca.artista_id
-     WHERE r.reproducido_en >= now() - make_interval(days => $1)
+     WHERE (${rango ? '($1::timestamptz IS NULL OR r.reproducido_en >= $1) AND r.reproducido_en <= $2::timestamptz' : 'r.reproducido_en >= now() - make_interval(days => $1)'})
      GROUP BY r.usuario_id, ca.artista_id, ar.nombre, ar.imagen_url`,
-    [dias]
+    rango ? [rango.desde, rango.hasta] : [dias]
   );
   return rows;
 }
@@ -26,15 +26,15 @@ async function reproduccionesPorArtista(dias, database) {
 // artista NUNCA cuentan como la misma). Misma idea que
 // reproduccionesPorArtista: se agrupa en SQL, se separa por usuario
 // en JS.
-async function reproduccionesPorCancion(dias, database) {
+async function reproduccionesPorCancion(dias, database, rango) {
   const { rows } = await database.query(
     `SELECT r.usuario_id, c.id AS cancion_id, c.nombre, al.imagen_url, COUNT(*)::int AS plays
      FROM reproducciones r
      JOIN canciones c ON c.id = r.cancion_id
      LEFT JOIN albumes al ON al.id = c.album_id
-     WHERE r.reproducido_en >= now() - make_interval(days => $1)
+     WHERE (${rango ? '($1::timestamptz IS NULL OR r.reproducido_en >= $1) AND r.reproducido_en <= $2::timestamptz' : 'r.reproducido_en >= now() - make_interval(days => $1)'})
      GROUP BY r.usuario_id, c.id, c.nombre, al.imagen_url`,
-    [dias]
+    rango ? [rango.desde, rango.hasta] : [dias]
   );
   return rows;
 }
@@ -50,7 +50,7 @@ async function reproduccionesPorCancion(dias, database) {
 // TEST_DATABASE_URL. La ruta /api/music-match NO pasa este segundo
 // parámetro, así que en producción el comportamiento es idéntico al
 // de antes — sigue usando db.js / DATABASE_URL sin cambios.
-async function calcularMusicMatch(dias, database = db) {
+async function calcularMusicMatch(dias, database = db, rango = null) {
   const { rows: usuarios } = await database.query(
     'SELECT id, nombre_display FROM usuarios_spotify ORDER BY id LIMIT 2'
   );
@@ -61,8 +61,8 @@ async function calcularMusicMatch(dias, database = db) {
 
   const [u1, u2] = usuarios;
   const [filas, filasCanciones] = await Promise.all([
-    reproduccionesPorArtista(dias, database),
-    reproduccionesPorCancion(dias, database)
+    reproduccionesPorArtista(dias, database, rango),
+    reproduccionesPorCancion(dias, database, rango)
   ]);
 
   // artista_id -> { nombre, imagen_url, plays_u1, plays_u2 }
