@@ -7,6 +7,7 @@ const { calcularRecords } = require('./records');
 const { calcularActividad } = require('./activityStats');
 
 const { ZONA_HORARIA } = require('./config');
+const { obtenerRewind } = require('./rewind');
 const { rangoDeConsulta, relojLocal } = require('./rango');
 const router = express.Router();
 
@@ -242,9 +243,24 @@ const QUERIES_CON_RANGO = Object.fromEntries(Object.entries(QUERIES_POR_TIPO).ma
       '($1::timestamptz IS NULL OR r.reproducido_en >= $1) AND r.reproducido_en <= $8::timestamptz')
 ]));
 
-function consultarRanking(tipo, rango, usuarioId, limit, offset, busqueda, database = db) {
-  return database.query(QUERIES_CON_RANGO[tipo], [
-    rango.desde, usuarioId, limit, offset, busqueda, rango.desdePrev, rango.hastaPrev, rango.hasta
+router.get('/rewind', async (req, res) => {
+  if (req.query.anio === undefined) return res.status(400).json({ error: 'Indica el año del Rewind.' });
+  const rango = rangoDeConsulta(req, res, 'all');
+  if (!rango) return;
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await obtenerRewind(req.query.anio, consultarRanking));
+  } catch (err) {
+    Sentry.captureException(err, { tags: { ruta: '/api/rewind' } });
+    res.status(500).json({ error: 'No se pudo cargar Rewind.' });
+  }
+});
+
+function consultarRanking(tipo, rango, usuarioId, limit, offset, busqueda, database = db, ids = null) {
+  const sql = ids ? QUERIES_CON_RANGO[tipo].replaceAll('AND ($2::int',
+    'AND r.usuario_id = ANY($9::int[]) AND ($2::int') : QUERIES_CON_RANGO[tipo];
+  return database.query(sql, [
+    rango.desde, usuarioId, limit, offset, busqueda, rango.desdePrev, rango.hastaPrev, rango.hasta, ...(ids ? [ids] : [])
   ]);
 }
 

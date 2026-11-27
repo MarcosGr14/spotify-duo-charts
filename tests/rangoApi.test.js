@@ -44,4 +44,25 @@ describeDb('Filtros HTTP con PostgreSQL temporal', () => {
   test('rechaza un filtro inválido', async () => {
     expect((await fetch(base + '/charts?periodo=2y')).status).toBe(400);
   });
+  test('Rewind calcula totales, artistas, top y caché con PostgreSQL', async () => {
+    await pool.query('UPDATE canciones SET duracion_ms=180000 WHERE id=1');
+    const actual = await fetch(base + '/rewind?anio=' + anio);
+    expect(actual.status).toBe(200);
+    const datos = await actual.json();
+    expect(datos.parcial).toBe(true);
+    expect(datos.combinado).toMatchObject({ reproducciones: 2, minutos_estimados: 6, mejor_racha: 1 });
+    expect(datos.combinado.numero_uno.cancion.nombre).toBe('Canción');
+    expect(datos.combinado.artistas_descubiertos).toEqual([]);
+    expect(datos.usuarios[1].artistas_descubiertos).toEqual([{ id: 1, nombre: 'Artista' }]);
+    expect(datos.music_match.top_compartidas).toHaveLength(1);
+    expect(datos.shared_obsession.reproducciones_totales).toBe(2);
+    const cerrado = base + '/rewind?anio=' + (anio - 1);
+    const primero = await fetch(cerrado);
+    expect(primero.status).toBe(200);
+    const previo = await primero.json();
+    expect(previo).toMatchObject({ parcial: false, combinado: { reproducciones: 1 } });
+    const cache = await pool.query('SELECT valor FROM app_private.runtime WHERE clave=$1', ['rewind:' + (anio - 1)]);
+    expect(cache.rows[0].valor).toEqual(previo);
+    expect(await (await fetch(cerrado)).json()).toEqual(previo);
+  });
 });

@@ -50,7 +50,7 @@ async function reproduccionesPorCancion(dias, database, rango) {
 // TEST_DATABASE_URL. La ruta /api/music-match NO pasa este segundo
 // parámetro, así que en producción el comportamiento es idéntico al
 // de antes — sigue usando db.js / DATABASE_URL sin cambios.
-async function calcularMusicMatch(dias, database = db, rango = null) {
+async function calcularMusicMatch(dias, database = db, rango = null, incluirCompartidas = false) {
   const { rows: usuarios } = await database.query(
     'SELECT id, nombre_display FROM usuarios_spotify ORDER BY id LIMIT 2'
   );
@@ -124,10 +124,8 @@ async function calcularMusicMatch(dias, database = db, rango = null) {
   );
   const totalTracksCompartidos = cancionesCompartidas.length;
 
-  const trackPrincipal =
-    cancionesCompartidas
-      .slice()
-      .sort((a, b) => b.plays_u1 + b.plays_u2 - (a.plays_u1 + a.plays_u2))[0] || null;
+  cancionesCompartidas.sort((a, b) => b.plays_u1 + b.plays_u2 - (a.plays_u1 + a.plays_u2));
+  const trackPrincipal = cancionesCompartidas[0] || null;
 
   return {
     disponible: true,
@@ -143,6 +141,7 @@ async function calcularMusicMatch(dias, database = db, rango = null) {
         }
       : null,
     tracks_compartidos: totalTracksCompartidos,
+    ...(incluirCompartidas ? { top_compartidas: cancionesCompartidas.slice(0, 5) } : {}),
     track_principal: trackPrincipal
       ? {
           nombre: trackPrincipal.nombre,

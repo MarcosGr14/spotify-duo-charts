@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const PUBLIC = path.join(__dirname, '..', 'public');
-const ASSETS = ['app.js', 'style.css', 'pwa.js', 'offline.css',
+const ASSETS = ['app.js', 'rewind.js', 'style.css', 'pwa.js', 'offline.css',
   'pwa-icons/icon-192.png', 'pwa-icons/icon-512.png', 'pwa-icons/maskable-512.png', 'pwa-icons/apple-touch-icon.png'];
 
 // Se calcula por contenido en cada arranque/build, sin pasos manuales ni secretos.

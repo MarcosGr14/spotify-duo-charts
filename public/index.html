@@ -74,6 +74,7 @@
       </div>
       <label for="filter-year">Año</label>
       <select id="filter-year"><option value="">Todos los años</option></select>
+      <button type="button" class="export-btn rewind-open">Rewind anual</button>
       <p id="filter-range" aria-live="polite"></p>
     </section>
 
@@ -232,7 +233,7 @@
 
     <section class="profile-section" id="profile-section" hidden>
       <div class="profile-heading">
-        <div><span class="activity-kicker mono">YOUR SPACE</span><h2 id="profile-name">Tu perfil musical</h2><p>Tu historia de escucha, tus favoritos y tu estilo.</p></div>
+        <div><span class="activity-kicker mono">YOUR SPACE</span><h2 id="profile-name">Tu perfil musical</h2><button type="button" class="export-btn rewind-open">Ver Rewind anual</button><p>Tu historia de escucha, tus favoritos y tu estilo.</p></div>
         <div class="pills" id="profile-users" aria-label="Seleccionar perfil"></div>
       </div>
       <div class="profile-customizer activity-panel">
@@ -329,6 +330,23 @@
     <span>History refresh every 5 min</span>
   </footer>
 
+  <dialog class="rewind-dialog" id="rewind-dialog" aria-labelledby="rewind-heading">
+    <header class="rewind-toolbar">
+      <h2 id="rewind-heading">Rewind</h2>
+      <label>Año <select id="rewind-year"></select></label>
+      <label>Cuenta <select id="rewind-account" disabled></select></label>
+      <form method="dialog"><button type="submit" class="export-btn" aria-label="Cerrar Rewind">Cerrar</button></form>
+    </header>
+    <div class="rewind-progress" aria-hidden="true"><div></div></div>
+    <div id="rewind-story" class="rewind-story" aria-live="off"></div>
+    <p id="rewind-status" role="status"></p>
+    <footer class="rewind-toolbar">
+      <button type="button" id="rewind-prev" class="export-btn">Anterior</button>
+      <button type="button" id="rewind-pause" class="export-btn" aria-pressed="false">Pausar</button>
+      <button type="button" id="rewind-next" class="export-btn">Siguiente</button>
+    </footer>
+  </dialog>
   <script src="/app.js"></script>
+  <script src="/rewind.js"></script>
 </body>
 </html>
