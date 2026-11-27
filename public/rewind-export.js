@@ -33,13 +33,31 @@
     return null;
   }
 
-  function dibujar(canvas, slide, anio, imagen) {
+  function dibujar(canvas, slide, anio, fondo) {
     const ctx = canvas.getContext('2d');
-    const gradiente = ctx.createLinearGradient(0, 0, 1080, 1920);
-    gradiente.addColorStop(0, '#211b24');
-    gradiente.addColorStop(1, '#111116');
-    ctx.fillStyle = gradiente;
-    ctx.fillRect(0, 0, 1080, 1920);
+    const [base, banda, acento] = slide.paleta;
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = banda;
+    ctx.beginPath();
+    ctx.moveTo(0, 485);
+    ctx.lineTo(canvas.width, 70);
+    ctx.lineTo(canvas.width, 1050);
+    ctx.lineTo(0, 1465);
+    ctx.fill();
+    if (fondo) {
+      const escala = Math.max((canvas.width + 360) / fondo.width, (canvas.height + 360) / fondo.height);
+      const ancho = fondo.width * escala, alto = fondo.height * escala;
+      ctx.save();
+      ctx.filter = 'blur(85px) saturate(1.2)';
+      ctx.drawImage(fondo, (canvas.width - ancho) / 2, (canvas.height - alto) / 2, ancho, alto);
+      ctx.restore();
+      const velo = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      velo.addColorStop(0, 'rgba(15,13,20,.24)');
+      velo.addColorStop(.85, 'rgba(15,13,20,.82)');
+      ctx.fillStyle = velo;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
     function texto(valor, y, size, color, peso = 600, lineas = 3) {
       const max = 900;
       ctx.font = `${peso} ${size}px Manrope, system-ui, sans-serif`;
@@ -60,14 +78,14 @@
       ctx.fillText(linea, 90, y, max);
       return y + size * 1.2;
     }
-    texto('DUO CHARTS · REWIND ' + anio, 160, 36, '#ff8e98');
+    texto('DUO CHARTS · REWIND ' + anio, 160, 36, acento);
     let y = 510;
-    if (imagen) {
-      const corto = Math.min(imagen.width, imagen.height);
-      ctx.drawImage(imagen, (imagen.width - corto) / 2, (imagen.height - corto) / 2, corto, corto, 90, 260, 480, 480);
+    if (slide.imagen && fondo) {
+      const corto = Math.min(fondo.width, fondo.height);
+      ctx.drawImage(fondo, (fondo.width - corto) / 2, (fondo.height - corto) / 2, corto, corto, 90, 260, 480, 480);
       y = 890;
     }
-    y = texto(slide.titulo, y, 55, '#ff8e98', 700, 2) + 36;
+    y = texto(slide.titulo, y, 55, acento, 700, 2) + 36;
     if (slide.valor !== undefined || slide.numero != null) y = texto(slide.valor ?? n.format(slide.numero), y, 94, '#f7f4f6', 800) + 30;
     if (slide.lista) {
       for (const [i, item] of slide.lista.entries()) y = texto((i + 1) + '. ' + item, y, 43, '#f7f4f6', 600, 2) + 15;
@@ -75,7 +93,7 @@
     }
     if (slide.barras) {
       const max = Math.max(1, ...slide.barras);
-      ctx.fillStyle = '#ff8e98';
+      ctx.fillStyle = acento;
       slide.barras.forEach((valor, i) => ctx.fillRect(90 + i * 38, y + 240 * (1 - valor / max), 29, 240 * valor / max));
       y += 290;
     }
@@ -84,7 +102,7 @@
 
   async function crearPNG(slide, anio, i) {
     const canvas = canvasRewind();
-    const imagen = await portada(slide.imagen);
+    const imagen = await portada(slide.fondo);
     try {
       dibujar(canvas, slide, anio, imagen);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
@@ -223,7 +241,7 @@
             }
             const indice = Math.floor(transcurrido / duracion);
             if (indice !== indiceAnterior) {
-              dibujar(canvas, slides[indice], anio, imagenes[indice]);
+              dibujar(canvas, slides[indice], anio, imagenes.get(slides[indice].fondo));
               status.textContent = `Grabando historia ${indice + 1} de ${slides.length}…`;
               indiceAnterior = indice;
             }
@@ -257,11 +275,13 @@
       throw Object.assign(new Error(), { userMessage: 'Este navegador no puede grabar video. Puedes descargar las imágenes.' });
     }
     captura = new AbortController();
-    const imagenes = [];
+    const imagenes = new Map();
     try {
       for (const slide of slides) {
         captura.signal.throwIfAborted();
-        imagenes.push(await portada(slide.imagen, captura.signal));
+        if (slide.fondo && !imagenes.has(slide.fondo)) {
+          imagenes.set(slide.fondo, await portada(slide.fondo, captura.signal));
+        }
       }
       const blob = await grabar(canvasRewind(), slides, anio, imagenes, captura.signal);
       const extension = blob.type.startsWith('video/mp4') ? 'mp4' : 'webm';

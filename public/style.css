@@ -43,23 +43,8 @@ body {
   z-index: 40;
 }
 
-.brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-
-.brand-text { display: flex; flex-direction: column; line-height: 1.1; }
-
-.brand-name {
-  font-weight: 800;
-  font-size: 0.95rem;
-  letter-spacing: 0.04em;
-}
-
-.brand-sub {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.62rem;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-  text-transform: uppercase;
-}
+.brand { display: block; flex-shrink: 0; }
+.brand img { display: block; width: clamp(126px, 14vw, 160px); height: auto; }
 
 .main-nav {
   display: flex;
@@ -902,8 +887,6 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   border-bottom-color: rgba(255, 255, 255, 0.1);
 }
 
-.brand-mark { flex: 0 0 auto; }
-
 .nav-link.active {
   color: var(--accent-ink);
   background: var(--accent-fixed);
@@ -1202,7 +1185,8 @@ button, summary { -webkit-user-select: none; user-select: none; }
 }
 @media (max-width: 620px) {
   .topbar { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
-  .main-nav { min-width: 0; }
+  .main-nav { min-width: 0; gap: 2px; }
+  .main-nav .nav-link { flex: 1 0 auto; padding-inline: 6px; font-size: .75rem; }
   #pwa-update-button { margin-left: 0; }
 }
 /* La web existente era oscura; estos tokens siguen la preferencia del sistema. */
@@ -1229,23 +1213,54 @@ button, summary { -webkit-user-select: none; user-select: none; }
 .time-filters {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 8px 12px;
-  margin: 16px 0 24px;
+  gap: 6px 8px;
+  margin: 0 0 14px;
 }
-.time-filters .pills { overflow-x: auto; }
-.time-filters label, #filter-range { color: var(--text-muted); font-size: .8rem; }
-.time-filters select {
+.time-filters + section { margin-top: clamp(16px, 2vw, 24px); }
+.time-filters .pills { min-width: 0; }
+.filter-year select,
+.rewind-toolbar select {
   min-height: 44px;
-  padding: 0 12px;
+  max-width: 100%;
+  padding-inline: 12px 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--surface);
   color: var(--text);
-  font: inherit;
+  font: 600 .76rem 'Manrope', sans-serif;
 }
-#filter-range { flex-basis: 100%; margin: 0; }
+.time-filters .rewind-open { min-height: 44px; }
+#filter-range {
+  flex-basis: 100%;
+  margin: 0 4px;
+  text-align: right;
+  font: .72rem 'JetBrains Mono', monospace;
+  color: var(--text-muted);
+}
 .time-filters :focus-visible { outline: 2px solid var(--accent-fixed); outline-offset: 2px; }
+
+@media (max-width: 620px) {
+  .time-filters { gap: 4px 6px; }
+  .time-filters .pills {
+    flex: 1 0 100%;
+    justify-content: space-between;
+    padding: 2px;
+  }
+  .time-filters .pills button { flex: 1 1 auto; padding-inline: 6px; }
+  #filter-range { flex: 1 0 100%; padding-right: 3px; }
+}
+@media (min-width: 355px) and (max-width: 620px) {
+  #filter-range {
+    order: -1;
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: left;
+    font-size: .65rem;
+  }
+  .time-filters .pills { order: -2; }
+}
 
 .rewind-dialog {
   width: min(100% - 16px, 540px);
@@ -1265,7 +1280,8 @@ button, summary { -webkit-user-select: none; user-select: none; }
   justify-content: space-between;
 }
 .rewind-toolbar h2 { font-size: 1rem; margin: 0; }
-.rewind-toolbar select { background: var(--bg); color: var(--text); min-height: 36px; }
+.rewind-toolbar select { min-height: 40px; max-width: 136px; }
+.rewind-toolbar label { font-size: .76rem; white-space: nowrap; }
 .rewind-progress { height: 3px; background: var(--border); margin: 8px 0; }
 .rewind-progress div { height: 100%; background: var(--accent-fixed); transform-origin: left; }
 .rewind-story {
@@ -1275,26 +1291,55 @@ button, summary { -webkit-user-select: none; user-select: none; }
   touch-action: pan-y;
 }
 .rewind-slide {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: center;
   height: 100%;
+  overflow: hidden;
   overflow-wrap: anywhere;
-  padding: clamp(12px, 4vw, 24px);
+  padding: clamp(14px, 4vw, 24px);
   gap: 10px;
-  background: var(--bg);
+  background: var(--story-base);
+  color: #fffaf7;
   border-radius: 12px;
-  border: 1px solid var(--border);
+  border: 1px solid rgb(255 255 255 / .16);
   animation: rewind-entrar .25s ease-out;
 }
+.rewind-slide::before {
+  content: '';
+  position: absolute;
+  z-index: -3;
+  inset: 12% -25% 38%;
+  background: var(--story-band);
+  transform: skewY(-21deg);
+}
+.rewind-slide.has-art::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(to bottom, rgb(15 13 20 / .24), rgb(15 13 20 / .82) 85%);
+}
+.rewind-backdrop {
+  position: absolute;
+  z-index: -2;
+  inset: -9%;
+  width: 118%;
+  height: 118%;
+  object-fit: cover;
+  filter: blur(21px) saturate(1.2);
+  pointer-events: none;
+}
 .rewind-slide h3, .rewind-slide p { margin: 0; }
-.rewind-slide h3 { font-size: .85rem; color: var(--accent-fixed); }
-.rewind-slide img { width: min(100%, 150px); aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+.rewind-slide h3 { font-size: .85rem; color: var(--story-accent); }
+.rewind-cover { width: min(62%, 150px); aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
 .rewind-slide .rewind-valor { font-size: clamp(1.15rem, 4vw, 2rem); line-height: 1.1; font-weight: 800; }
 .rewind-slide ol { margin: 0; padding-left: 1.4rem; }
 .rewind-slide li { margin-top: 5px; }
 .rewind-barras { display: flex; align-items: end; gap: 2px; height: 52px; }
-.rewind-barras i { flex: 1; background: var(--accent-fixed); transform-origin: bottom; animation: rewind-crecer .55s ease-out; }
+.rewind-barras i { flex: 1; background: var(--story-accent); transform-origin: bottom; animation: rewind-crecer .55s ease-out; }
 #rewind-status { margin: 7px 0; text-align: center; font-size: .8rem; }
 @keyframes rewind-entrar { from { opacity: .3; translate: 0 6px; } }
 @keyframes rewind-crecer { from { transform: scaleY(0); } }
@@ -1304,3 +1349,10 @@ button, summary { -webkit-user-select: none; user-select: none; }
 .rewind-exports { margin-top: 12px; }
 #rewind-export-status { flex-basis: 100%; margin: 0; font-size: .8rem; color: var(--text-muted); }
 #rewind-export-status:empty { display: none; }
+
+@media (max-width: 620px) {
+  .rewind-story { width: min(100%, 32dvh); }
+  .rewind-toolbar { gap: 6px; }
+  .rewind-toolbar .export-btn { padding-inline: 11px; }
+  .rewind-toolbar select { max-width: 100px; }
+}

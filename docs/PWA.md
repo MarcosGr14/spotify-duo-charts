@@ -29,7 +29,7 @@ Las API, OAuth, login, health, peticiones no GET y otros orígenes quedan fuera 
 - Al publicar, la app detecta el worker nuevo en las siguientes visitas, al regresar a una pestaña tras un minuto o durante la comprobación horaria. Si sigue abierta aparece «Actualizar cuando esté listo». La recarga requiere pulsar ese botón; otras pestañas no se recargan automáticamente.
 - Un formulario modificado, un campo en edición o un guardado marcado `aria-busy="true"` bloquea la recarga. Si se añaden formularios, tras guardar deben emitir `duo:form-saved` desde el formulario, o con `detail.form`, para confirmar que sus cambios ya están guardados. Restablecer un formulario solo limpia el estado de ese formulario.
 - El worker nuevo limpia exclusivamente cachés antiguas del proyecto. En desarrollo se retiran únicamente registros `/sw.js?app=duo-charts` del propio origen y cachés con ese prefijo. Nunca se borran cookies, localStorage, IndexedDB ni datos de otras aplicaciones.
-- Los PNG de `public/pwa-icons/` se derivan del símbolo actual de la cabecera. Se incluyen las fuentes SVG. El icono maskable tiene fondo opaco y margen para recortes; los tamaños son 192, 512 y 180 px para Apple. Regenerarlos solo si cambia la marca.
+- Los PNG de `public/pwa-icons/` usan el símbolo cuadrado de la identidad de Duo Charts. La cabecera usa la versión horizontal en WebP. Algunos sistemas conservan el icono anterior en la pantalla de inicio hasta actualizar o volver a añadir el acceso. El icono maskable tiene fondo opaco y margen para recortes; los tamaños son 192, 512 y 180 px para Apple. Regenerarlos solo si cambia la marca.
 
 ## Comprobación local aislada
 

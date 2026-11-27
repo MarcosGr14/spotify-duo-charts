@@ -29,6 +29,14 @@ test('manifiesto raíz estable, iconos PNG correctos, recursos con hash y cabece
     expect(html.headers.get('cache-control')).toBe('no-store');
     expect(text).toContain(build.assetUrl('app.js'));
     expect(text).toContain(build.assetUrl('pwa.js'));
+    for (const [file, tipo] of [['duo-charts.webp', 'image/webp'], ['duo-charts-light.webp', 'image/webp'],
+      ['favicon.png', 'image/png'], ['pwa-icons/apple-touch-icon.png', 'image/png']]) {
+      const url = build.assetUrl(file);
+      expect(text).toContain(url);
+      const asset = await fetch(base + url);
+      expect(asset.headers.get('content-type')).toBe(tipo);
+      expect(asset.headers.get('cache-control')).toContain('immutable');
+    }
     expect(text).not.toMatch(/maximum-scale|user-scalable/);
     for (const route of ['/sw.js','/pwa-config.js']) expect((await fetch(base+route)).headers.get('cache-control')).toBe('no-store');
     const workerResponse = await fetch(base+'/sw.js');

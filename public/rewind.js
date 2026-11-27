@@ -28,12 +28,25 @@
     const [album] = top.albumes;
     const hora = escucha.horas.indexOf(Math.max(...escucha.horas));
     const afinidad = data.music_match;
+    const artista = top.artistas[0]?.portada;
+    const paletas = [
+      ['#502743', '#a43f66', '#ffe3ec'],
+      ['#304452', '#427878', '#def7ee'],
+      ['#493748', '#7d526f', '#f9dfeb'],
+      ['#373155', '#6657a1', '#eee2ff'],
+      ['#523441', '#ab5c69', '#ffebdf'],
+      ['#343763', '#575fa9', '#e8eaff'],
+      ['#66402e', '#a86451', '#ffe7cb'],
+      ['#56365a', '#89557a', '#fae5fb'],
+      ['#532e47', '#9d4b6f', '#ffe4ea'],
+      ['#4d354b', '#8b526e', '#ffe6ee']
+    ];
     return [
-      { titulo: 'Tu año en Spotify', valor: String(data.anio), detalle: escucha.nombre_display + (data.parcial ? ' · año en curso' : '') },
+      { titulo: 'Tu año en Spotify', fondo: artista, valor: String(data.anio), detalle: escucha.nombre_display + (data.parcial ? ' · año en curso' : '') },
       { titulo: 'Minutos estimados', numero: escucha.minutos_estimados, valor: escucha.minutos_estimados === null ? 'Sin duración' : undefined,
         detalle: n.format(escucha.reproducciones) + ' reproducciones · ' + n.format(escucha.con_duracion) + ' con duración' },
       { titulo: 'La canción del año', valor: cancion?.nombre || 'Por descubrir', detalle: destacado(cancion), imagen: cancion?.portada },
-      { titulo: 'Tus artistas más escuchados', lista: top.artistas.map((a) => a.nombre + ' · ' + n.format(a.veces_escuchada)), imagen: top.artistas[0]?.portada },
+      { titulo: 'Tus artistas más escuchados', lista: top.artistas.map((a) => a.nombre + ' · ' + n.format(a.veces_escuchada)), imagen: artista },
       { titulo: 'El álbum del año', valor: album?.nombre || 'Por descubrir', detalle: destacado(album), imagen: album?.portada },
       { titulo: 'Tu hora más musical', valor: escucha.reproducciones ? String(hora).padStart(2, '0') + ':00' : 'Por descubrir',
         detalle: data.zona_horaria, barras: escucha.horas },
@@ -42,8 +55,8 @@
       { titulo: 'La mejor racha', numero: escucha.mejor_racha, detalle: 'días consecutivos escuchando música' },
       { titulo: 'Music Match del dúo', valor: afinidad?.disponible ? afinidad.porcentaje + '%' : 'Por descubrir',
         detalle: data.shared_obsession ? 'Obsesión compartida: ' + data.shared_obsession.nombre : '', imagen: data.shared_obsession?.imagen_url },
-      { titulo: 'Hasta el próximo Rewind', numero: escucha.artistas_descubiertos.length, detalle: 'artistas escuchados por primera vez' }
-    ];
+      { titulo: 'Hasta el próximo Rewind', fondo: artista, numero: escucha.artistas_descubiertos.length, detalle: 'artistas escuchados por primera vez' }
+    ].map((slide, i) => ({ ...slide, fondo: slide.fondo || slide.imagen, paleta: paletas[i] }));
   }
 
   function elemento(tag, contenido, clase) {
@@ -61,18 +74,26 @@
     dialogo.dispatchEvent(new CustomEvent('rewind:slide', { detail: { slide, slides, indice, anio: datos?.anio } }));
     if (!slide) return;
     const panel = elemento('article', '', 'rewind-slide');
-    if (slide.imagen) {
-      const img = document.createElement('img');
-      img.alt = '';
+    const [base, contraste, texto] = slide.paleta;
+    panel.style.setProperty('--story-base', base);
+    panel.style.setProperty('--story-band', contraste);
+    panel.style.setProperty('--story-accent', texto);
+    function agregarImagen(src, clase) {
+      if (!src) return;
       try {
-        const url = new URL(slide.imagen);
-        if (url.protocol === 'https:') {
-          img.src = url.href;
-          img.addEventListener('error', () => img.remove(), { once: true });
-          panel.append(img);
-        }
+        const url = new URL(src);
+        if (url.protocol !== 'https:') return;
+        const img = elemento('img', '', clase);
+        img.alt = '';
+        img.decoding = 'async';
+        img.addEventListener('error', () => img.remove(), { once: true });
+        if (clase === 'rewind-backdrop') img.addEventListener('load', () => panel.classList.add('has-art'), { once: true });
+        img.src = url.href;
+        panel.append(img);
       } catch {}
     }
+    agregarImagen(slide.fondo, 'rewind-backdrop');
+    agregarImagen(slide.imagen, 'rewind-cover');
     panel.append(elemento('h3', slide.titulo));
     if (slide.valor !== undefined || slide.numero != null) {
       panel.append(elemento('p', slide.valor ?? n.format(slide.numero), 'rewind-valor'));

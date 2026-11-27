@@ -22,24 +22,10 @@
 <body>
 
   <header class="topbar">
-    <div class="brand">
-      <svg class="brand-mark" viewBox="0 0 44 44" width="30" height="30" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <circle cx="22" cy="22" r="20" fill="var(--elevated)" stroke="var(--border-strong)" stroke-width="1.5"/>
-        <g stroke="var(--text-muted)" stroke-width="1.2" stroke-linecap="round" opacity="0.6">
-          <line x1="22" y1="4" x2="22" y2="8"/>
-          <line x1="22" y1="36" x2="22" y2="40"/>
-          <line x1="4" y1="22" x2="8" y2="22"/>
-          <line x1="36" y1="22" x2="40" y2="22"/>
-        </g>
-        <circle cx="22" cy="22" r="13" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
-        <line x1="22" y1="22" x2="29" y2="13" stroke="var(--accent-fixed)" stroke-width="2.2" stroke-linecap="round"/>
-        <circle cx="22" cy="22" r="2.4" fill="var(--accent-fixed)"/>
-      </svg>
-      <div class="brand-text">
-        <span class="brand-name">DUO CHARTS</span>
-        <span class="brand-sub">Spotify Duo</span>
-      </div>
-    </div>
+    <picture class="brand">
+      <source media="(prefers-color-scheme: light)" srcset="/duo-charts-light.webp" />
+      <img src="/duo-charts.webp" alt="Duo Charts" width="588" height="150" />
+    </picture>
 
     <nav class="main-nav" id="main-nav">
       <button class="nav-link active" data-view="overview" aria-current="page">Overview</button>
@@ -72,8 +58,9 @@
         <button type="button" data-dias="365">1 año</button>
         <button type="button" data-dias="all">Todo</button>
       </div>
-      <label for="filter-year">Año</label>
-      <select id="filter-year"><option value="">Todos los años</option></select>
+      <div class="filter-year">
+        <select id="filter-year" aria-label="Filtrar por año"><option value="">Todos los años</option></select>
+      </div>
       <button type="button" class="export-btn rewind-open">Rewind anual</button>
       <p id="filter-range" aria-live="polite"></p>
     </section>
