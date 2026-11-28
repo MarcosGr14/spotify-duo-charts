@@ -1209,6 +1209,7 @@ button, summary { -webkit-user-select: none; user-select: none; }
   .heat-cell { background-color: var(--border); }
 }
 .top3-card { min-width: 0; }
+.mobile-chart-heading { display: none; }
 
 .time-filters {
   display: flex;
@@ -1256,6 +1257,32 @@ button, summary { -webkit-user-select: none; user-select: none; }
   }
   .time-filters .pills button { flex: 1 1 auto; padding-inline: 6px; }
   #filter-range { flex: 1 0 100%; padding-right: 3px; }
+
+  .main:has(#controls-section:not([hidden])) .time-filters { margin-bottom: 8px; }
+  .main:has(#controls-section:not([hidden])) .time-filters + section { margin-top: 8px; }
+  .main:has(#controls-section:not([hidden])) #filter-range { display: none; }
+  #controls-section:not([hidden]) { margin-top: 8px; }
+  #controls-section:not([hidden]) + #top3-section { margin-top: 12px; }
+  #controls-section:not([hidden]) + #top3-section .top3-heading { display: none; }
+  .scope-period-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px 8px;
+  }
+  .scope-period-row > .pills { grid-area: 1 / 1 / 2 / -1; justify-self: start; max-width: 100%; }
+  .mobile-chart-heading { display: block; grid-area: 2 / 1; }
+  .mobile-chart-heading h2 { margin: 0; }
+  .mobile-chart-heading p {
+    margin: 4px 0 0;
+    color: var(--text-muted);
+    font: .68rem 'JetBrains Mono', monospace;
+  }
+  .chart-actions { display: contents; }
+  .chart-actions .export-status { grid-area: 3 / 1 / 4 / -1; max-width: none; }
+  .chart-actions .export-status:empty { display: none; }
+  #export-chart-btn { grid-area: 2 / 2; width: 44px; min-height: 44px; padding: 0; }
+  #export-chart-btn span { display: none; }
 }
 @media (min-width: 621px) and (max-width: 720px) {
   .time-filters .pills button { padding-inline: 10px; }

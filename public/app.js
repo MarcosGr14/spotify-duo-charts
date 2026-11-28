@@ -42,6 +42,15 @@ const LIMITE_POR_PAGINA = 20;
 const PERIODOS = { 1: 'hoy', 7: '7d', 30: '30d', 365: '1y', all: 'all' };
 const filtroAnio = document.getElementById('filter-year');
 const rangoVisible = document.getElementById('filter-range');
+const rangoMovil = document.getElementById('mobile-chart-range');
+const pantallaEstrecha = window.matchMedia('(max-width: 620px)');
+
+function actualizarEtiquetaAnio() {
+  filtroAnio.options[0].textContent = pantallaEstrecha.matches ? 'Año: Todos' : 'Todos los años';
+}
+
+actualizarEtiquetaAnio();
+pantallaEstrecha.addEventListener('change', actualizarEtiquetaAnio);
 
 function parametrosRango(params = new URLSearchParams()) {
   params.set('periodo', PERIODOS[state.dias]);
@@ -52,6 +61,7 @@ function parametrosRango(params = new URLSearchParams()) {
 async function actualizarRango() {
   const signal = nuevoGrupo('rango');
   rangoVisible.textContent = 'Consultando rango…';
+  rangoMovil.textContent = 'Consultando rango…';
   try {
     const res = await fetch(`/api/rango?${parametrosRango()}`, { signal });
     if (!res.ok) throw new Error('Rango no disponible');
@@ -59,8 +69,12 @@ async function actualizarRango() {
     if (signal.aborted) return;
     state.rango = rango;
     rangoVisible.textContent = rango.etiqueta;
+    rangoMovil.textContent = rango.etiqueta.replace(/\s+de\s+/g, ' ').replace(/\s+al\s+|\s*–\s*/g, '–');
   } catch {
-    if (!signal.aborted) rangoVisible.textContent = 'Rango no disponible';
+    if (!signal.aborted) {
+      rangoVisible.textContent = 'Rango no disponible';
+      rangoMovil.textContent = 'Rango no disponible';
+    }
   }
 }
 
@@ -1316,6 +1330,7 @@ function switchView(view) {
     el.activitySection.hidden = true;
     el.profileSection.hidden = true;
     state.tipo = VISTA_A_TIPO[view];
+    document.getElementById('mobile-chart-title').textContent = TITULOS_POR_VISTA[view].titulo;
     el.colTrackLabel.textContent = TITULOS_POR_VISTA[view].label;
     actualizarChart(true);
   }
