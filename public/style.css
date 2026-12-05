@@ -1248,14 +1248,29 @@ button, summary { -webkit-user-select: none; user-select: none; }
 .time-filters :focus-visible { outline: 2px solid var(--accent-fixed); outline-offset: 2px; }
 
 @media (max-width: 620px) {
-  .time-filters { gap: 4px 6px; }
-  .time-filter-actions { gap: 6px; }
-  .time-filters .pills {
+  .time-filters { gap: 8px; }
+  .time-filter-actions {
     flex: 1 0 100%;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .time-filter-actions select,
+  .time-filters .rewind-open { width: 100%; min-height: 50px; }
+  .time-filters .pills { flex: 1 0 100%; }
+  .time-filters .pills,
+  .scope-period-row > .pills {
     padding: 2px;
   }
-  .time-filters .pills button { flex: 1 1 auto; padding-inline: 6px; }
+  .time-filters .pills button,
+  .scope-period-row > .pills button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   #filter-range { flex: 1 0 100%; padding-right: 3px; }
 
   .main:has(#controls-section:not([hidden])) .time-filters { margin-bottom: 8px; }
@@ -1270,7 +1285,7 @@ button, summary { -webkit-user-select: none; user-select: none; }
     align-items: center;
     gap: 12px 8px;
   }
-  .scope-period-row > .pills { grid-area: 1 / 1 / 2 / -1; justify-self: start; max-width: 100%; }
+  .scope-period-row > .pills { grid-area: 1 / 1 / 2 / -1; min-width: 0; }
   .mobile-chart-heading { display: block; grid-area: 2 / 1; }
   .mobile-chart-heading h2 { margin: 0; }
   .mobile-chart-heading p {
@@ -1287,17 +1302,6 @@ button, summary { -webkit-user-select: none; user-select: none; }
 @media (min-width: 621px) and (max-width: 720px) {
   .time-filters .pills button { padding-inline: 10px; }
 }
-@media (min-width: 355px) and (max-width: 620px) {
-  #filter-range {
-    order: -1;
-    flex: 1 1 0;
-    min-width: 0;
-    text-align: left;
-    font-size: .65rem;
-  }
-  .time-filters .pills { order: -2; }
-}
-
 .rewind-dialog {
   width: min(100% - 16px, 540px);
   max-height: calc(100dvh - 16px);
