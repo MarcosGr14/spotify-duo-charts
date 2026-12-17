@@ -76,3 +76,11 @@ El filtro de periodo y el selector de año se comparten entre las cinco vistas. 
 Rewind resume las dos cuentas y permite elegir una de ellas. Los minutos se estiman sumando la duración de las pistas con datos disponibles. Cada historia se puede descargar como PNG, o todas juntas como ZIP. El video se genera en el navegador, sin audio, mientras la pestaña está abierta. Compartir imágenes y grabar video dependen de las capacidades del navegador.
 
 No hay variables de entorno nuevas ni migraciones para esta funcionalidad. Se reutilizan `canciones.duracion_ms`, el índice de usuario y fecha y `app_private.runtime`. El primer acceso a cada año cerrado guarda una instantánea en esa tabla. Si se incorpora historial de un año cerrado después de crear su Rewind, su instantánea seguirá mostrando el resumen anterior hasta que se invalide específicamente esa entrada.
+
+## Ensayo privado con PULSE · 16 de diciembre de 2026
+
+El [proveedor sintético](scripts/pulse-lab.js) calcula agregados diarios de dos grabaciones ficticias durante una semana de Panamá. Solo el ensayo de PULSE inicia este proceso por un socket Unix privado. No se monta en el servidor habitual, no importa la configuración de Spotify ni requiere migraciones. Las rutas por artista y su mecanismo de autenticación permanecen independientes.
+
+Para probar el proveedor de forma aislada ejecutar `npm test -- pulseLab.test.js`. Para el ensayo entre repositorios situar PULSE y spotify-duo-charts en el mismo directorio padre y ejecutar `npm run test:duo --prefix infra` desde PULSE. La clave del ensayo se genera en memoria. No configurar credenciales de producción. Las pruebas completas de integración de Duo Charts requieren una base PostgreSQL local de pruebas desechable mediante `TEST_DATABASE_URL` porque recrean su esquema público.
+
+El contrato de prueba limita las fechas, comprueba los estrenos y entrega totales por cuenta y grabación, incluidos ceros explícitos. Los escenarios de desconexión, indisponibilidad, cobertura incompleta, revocación y cambio de revisión son sintéticos. El servicio publicado no incorpora esta ruta.
