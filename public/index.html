@@ -19,6 +19,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css" />
 <link rel="stylesheet" href="/explore.css" />
+<link rel="stylesheet" href="/together.css">
+<link rel="stylesheet" href="/navigation.css">
 </head>
 <body>
 
@@ -29,14 +31,16 @@
     </picture>
 
     <nav class="main-nav" id="main-nav">
-      <button class="nav-link active" data-view="overview" aria-current="page">Overview</button>
-      <button class="nav-link" data-view="songs">Songs</button>
-      <button class="nav-link" data-view="artists">Artists</button>
-      <button class="nav-link" data-view="albums">Albums</button>
+      <button class="nav-link active" data-view="overview" aria-current="page">Inicio</button>
+      <button class="nav-link" data-view="songs">Canciones</button>
+      <button class="nav-link" data-view="artists">Artistas</button>
+      <button class="nav-link" data-view="albums">Álbumes</button>
       <button class="nav-link" data-view="profile">Perfil</button>
     </nav>
 
     <div class="topbar-actions">
+      <button id="catalog-open" type="button">Explorar</button>
+      <button id="duo-open" type="button">♡ Dúo</button>
       <button class="icon-btn" id="search-toggle" aria-label="Buscar">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       </button>
@@ -97,12 +101,12 @@
             </svg>
             <span class="match-percent" id="match-percent">—%</span>
           </div>
-          <p class="match-substats mono" id="match-substats">— shared artists · — shared tracks</p>
+          <p class="match-substats mono" id="match-substats">Calculando coincidencias…</p>
         </div>
 
         <div class="match-top-grid">
           <div class="match-top-card" id="match-top-artist">
-            <span class="match-top-label mono">TOP SHARED ARTIST</span>
+            <span class="match-top-label mono">ARTISTA EN COMÚN</span>
             <div class="match-top-body">
               <img class="match-top-art avatar" id="match-artist-art" src="" alt="" />
               <div class="match-top-meta">
@@ -113,7 +117,7 @@
           </div>
 
           <div class="match-top-card" id="match-top-track">
-            <span class="match-top-label mono">TOP SHARED TRACK</span>
+            <span class="match-top-label mono">CANCIÓN EN COMÚN</span>
             <div class="match-top-body">
               <img class="match-top-art" id="match-track-art" src="" alt="" />
               <div class="match-top-meta">
@@ -125,7 +129,7 @@
         </div>
 
         <div class="match-balance" id="match-balance">
-          <span class="match-top-label mono">LISTENING BALANCE</span>
+          <span class="match-top-label mono">BALANCE DE ESCUCHAS</span>
           <div class="balance-rows" id="balance-rows">
             <!-- Filas de balance generadas por JS -->
           </div>
@@ -149,7 +153,7 @@
 
       <div class="insights-grid" id="insights-grid" hidden>
         <div class="insight-card" id="insight-obsessed">
-          <span class="insight-label mono">MOST OBSESSED TRACK</span>
+          <span class="insight-label mono">EN BUCLE</span>
           <div class="insight-body insight-body-track">
             <img class="insight-art" id="insight-obsessed-art" src="" alt="" />
             <div class="insight-meta">
@@ -161,7 +165,7 @@
         </div>
 
         <div class="insight-card" id="insight-night-owl">
-          <span class="insight-label mono">NIGHT OWL</span>
+          <span class="insight-label mono">DE MADRUGADA</span>
           <div class="insight-body insight-body-text">
             <span class="insight-name" id="insight-owl-name">—</span>
             <span class="insight-detail mono" id="insight-owl-detail"></span>
@@ -169,7 +173,7 @@
         </div>
 
         <div class="insight-card" id="insight-shared-obsession">
-          <span class="insight-label mono">SHARED OBSESSION</span>
+          <span class="insight-label mono">OBSESIÓN COMPARTIDA</span>
           <div class="insight-body insight-body-track">
             <img class="insight-art" id="insight-shared-art" src="" alt="" />
             <div class="insight-meta">
@@ -185,8 +189,8 @@
     <section class="activity-section" id="activity-section" aria-labelledby="activity-title" hidden>
       <div class="activity-heading">
         <div>
-          <span class="activity-kicker mono">LISTENING JOURNAL</span>
-          <h2 id="activity-title">Your duo, in rhythm</h2>
+          <span class="activity-kicker mono">DIARIO MUSICAL</span>
+          <h2 id="activity-title">El ritmo del dúo</h2>
           <p>Un resumen de las escuchas registradas en la zona horaria de la app.</p>
         </div>
         <div class="activity-month-controls">
@@ -223,7 +227,7 @@
 
     <section class="profile-section" id="profile-section" hidden>
       <div class="profile-heading">
-        <div><span class="activity-kicker mono">YOUR SPACE</span><h2 id="profile-name">Tu perfil musical</h2><button type="button" class="export-btn rewind-open">Ver Rewind anual</button><p>Tu historia de escucha, tus favoritos y tu estilo.</p></div>
+        <div><span class="activity-kicker mono">TU ESPACIO</span><h2 id="profile-name">Tu perfil musical</h2><button type="button" class="export-btn rewind-open">Ver Rewind anual</button><p>Tu historia de escucha, tus favoritos y tu estilo.</p></div>
         <div class="pills" id="profile-users" aria-label="Seleccionar perfil"></div>
       </div>
       <div class="profile-customizer activity-panel">
@@ -237,12 +241,13 @@
           <label class="custom-color" title="Elegir otro color"><input id="profile-custom-color" type="color" value="#ff5f6d" aria-label="Elegir color personalizado"><span>＋</span></label>
         </div>
       </div>
+      <label class="home-choice">Mostrar primero en Inicio<select id="home-first"><option value="now-playing-section">Sonando ahora</option><option value="match-section">Music Match</option><option value="activity-section">Diario musical</option><option value="insights-section">Destacados</option></select></label>
       <details id="sync-center" class="activity-panel">
         <summary>Sincronización y privacidad</summary>
         <div id="sync-accounts" role="status"></div>
         <button type="button" class="export-btn" id="sync-refresh">Actualizar estado</button>
         <p>Consultamos el historial cada 5 minutos. «Al día» indica una consulta reciente. Los posibles huecos son avisos acumulados y no confirman que falten escuchas.</p>
-        <p>El acceso a estos datos es público. <a href="/privacidad.html">Privacidad y permisos</a>. Para reconectar una cuenta, abre Overview. Para retirar el acceso, entra en
+        <p>El acceso a estos datos es público. <a href="/privacidad.html">Privacidad y permisos</a>. Para reconectar una cuenta, abre Inicio. Para retirar el acceso, entra en
           <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Aplicaciones de Spotify</a> con esa cuenta, busca la aplicación y selecciona «Quitar acceso». Esta acción detiene el acceso de la aplicación a Spotify y requiere gestionar por separado los datos ya guardados.</p>
       </details>
       <p class="profile-state" id="profile-loading" role="status">Preparando tu perfil…</p>
@@ -273,9 +278,9 @@
         </div>
         <div class="chart-actions">
           <span class="export-status" id="export-status" role="status" aria-live="polite"></span>
-          <button class="export-btn" id="export-chart-btn" type="button" aria-label="Export CSV" title="Export CSV">
+          <button class="export-btn" id="export-chart-btn" type="button" aria-label="Exportar CSV" title="Exportar CSV">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 17v3h14v-3"/></svg>
-            <span>Export CSV</span>
+            <span>Exportar CSV</span>
           </button>
         </div>
       </div>
@@ -289,7 +294,7 @@
       <div class="chart-header-row" id="chart-header-row">
         <span class="col-pos">#</span>
         <span class="col-track" id="col-track-label">Title</span>
-        <span class="col-plays">Plays</span>
+        <span class="col-plays">Reprod.</span>
         <span class="col-change">Trend</span>
       </div>
 
@@ -297,8 +302,8 @@
         <!-- Filas generadas por JS -->
       </ol>
 
-      <button class="load-more-btn" id="load-more-btn" hidden>Load more</button>
-      <p class="loading-state" id="loading-state" role="status" aria-live="polite" hidden>Loading…</p>
+      <button class="load-more-btn" id="load-more-btn" hidden>Cargar más</button>
+      <p class="loading-state" id="loading-state" role="status" aria-live="polite" hidden>Cargando…</p>
       <p class="empty-state" id="empty-state" hidden>
         Not enough data yet for this window. Keep listening and the chart will build itself.
       </p>
@@ -356,6 +361,23 @@
     </div>
   </dialog>
   <script src="/spotifyStatus.js"></script>
+  <nav id="dock" aria-label="Navegación principal">
+    <button data-go="overview"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10H3Z M9 20v-7h6v7"/></svg>Inicio</button>
+    <button data-go="charts"><svg viewBox="0 0 24 24"><path d="M5 20V10m7 10V4m7 16v-7" stroke-width="3"/></svg>Rankings</button>
+    <button data-go="catalog"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Explorar</button>
+    <button data-go="duo"><svg viewBox="0 0 24 24"><path d="M12 21 4 13C-3 5 7 0 12 7c5-7 15-2 8 6Z"/></svg>Dúo</button>
+    <button data-go="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 6 0 0 1 16 0"/></svg>Perfil</button>
+  </nav>
+  <dialog id="catalog" aria-labelledby="catalog-title">
+    <header><h2 id="catalog-title">Explorar</h2><button type="button" aria-label="Cerrar buscador">×</button></header>
+    <input autofocus type="search" placeholder="Canción, artista o álbum" aria-label="Buscar en el catálogo" maxlength="100">
+    <div id="catalog-results" aria-live="polite"></div>
+  </dialog>
+  <dialog id="together" aria-labelledby="duo-title">
+    <header><h2 id="duo-title">Nuestro dúo</h2><button type="button" id="duo-close" aria-label="Cerrar Dúo">×</button></header>
+    <div id="duo-content"></div>
+    <p id="duo-status" role="status"></p>
+  </dialog>
   <dialog id="explore" aria-label="Explorar catálogo">
     <header class="ex-bar">
       <button type="button" id="ex-back" aria-label="Ficha anterior" hidden>←</button>
@@ -366,6 +388,8 @@
   </dialog>
   <script src="/app.js"></script>
   <script src="/explore.js"></script>
+  <script src="/together.js"></script>
+  <script src="/navigation.js"></script>
   <script src="/rewind-export.js"></script>
   <script src="/rewind.js"></script>
 </body>

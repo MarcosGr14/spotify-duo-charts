@@ -10,6 +10,7 @@ const { ZONA_HORARIA } = require('./config');
 const { obtenerRewind } = require('./rewind');
 const { rangoDeConsulta, relojLocal } = require('./rango');
 const router = express.Router();
+router.get('/catalogo', require('./catalogSearch'));
 router.get('/explorar/:tipo/:spotifyId', require('./explore')(db));
 router.get('/img', require('./imageProxy').crearProxyImagen());
 

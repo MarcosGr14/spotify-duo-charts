@@ -94,3 +94,20 @@ Pulsa **Ver ficha** en el podio o abre la tendencia de una fila del ranking para
 - **Álbum** muestra los artistas acreditados y las canciones registradas en orden alfabético. Puede faltar parte del disco.
 
 Las fichas consultan el catálogo conjunto sin filtrar por cuenta o periodo. No solicitan permisos adicionales. El año corresponde al lanzamiento del álbum. Usa la flecha para volver a la ficha anterior o cierra con × o Escape para recuperar el ranking.
+
+## Dúo y navegación
+
+En móvil, la barra inferior da acceso a Inicio, Rankings, Explorar, Dúo y Perfil. Rankings conserva la última categoría durante la visita. El buscador de Explorar consulta por nombre todo el catálogo registrado desde dos caracteres, con hasta ocho resultados por categoría. En Perfil puedes elegir el primer bloque de Inicio en este navegador.
+
+En una ficha, pulsa **Guardar o enviar**. Inicia sesión con una cuenta de Spotify ya vinculada. El cambio de perfil público no autentica a nadie. La sesión privada dura siete días y puede cerrarse desde Dúo.
+
+- Los recuerdos con fecha son privados de forma predeterminada. Al compartir uno se registra la otra cuenta como destinataria.
+- Las recomendaciones admiten un mensaje. Solo quien lo recibe puede confirmar que lo escuchó y guardar una respuesta.
+- Los favoritos y valoraciones de 1 a 10 son personales. Repetir un favorito no lo duplica. Puntuar otra vez actualiza la valoración.
+- La bandeja carga 40 registros por página. Los filtros se aplican a las páginas cargadas.
+
+### Instalación de Dúo
+
+Con el esquema base instalado, se necesita la migración independiente [db/together.sql](db/together.sql). No se ejecuta durante el arranque. Antes de publicarla, verificar el destino de Duo Charts y disponer de una copia recuperable. Aplicar la migración en una transacción con el rol propietario de la aplicación. Verificar que el servidor accede a ambas tablas y que los roles públicos no pueden consultarlas. Las tablas usan RLS sin políticas públicas dentro de app_private. No se requieren permisos adicionales de Spotify.
+
+La aplicación guarda el resumen criptográfico de cada sesión. Los registros personales se almacenan en el servidor y los incluye el respaldo cifrado de app_private. No se publican en la API de integraciones. Validar el retorno OAuth en la PWA de ambos dispositivos, el aislamiento entre cuentas y el cierre de sesión. Para revertir el despliegue, volver a la versión anterior de la aplicación y conservar las tablas. No borrar datos para revertir.

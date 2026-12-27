@@ -24,7 +24,7 @@ router.get('/login/:persona', async (req, res) => {
     const browser = crypto.randomBytes(32).toString('hex');
     await db.query(`DELETE FROM app_private.runtime WHERE clave LIKE 'oauth:%' AND (valor->>'expira')::bigint < $1`, [Date.now()]);
     await db.query(`INSERT INTO app_private.runtime(clave,valor) VALUES($1,$2::jsonb)`,
-      [`oauth:${hash(state)}`, JSON.stringify({ browser: hash(browser), persona: req.params.persona, expira: Date.now() + 600000 })]);
+      [`oauth:${hash(state)}`, JSON.stringify({ browser: hash(browser), persona: req.params.persona, together: req.query.intent === 'together', expira: Date.now() + 600000 })]);
     res.cookie('duo_oauth', browser, { ...cookies, maxAge: 600000 });
     res.set('Cache-Control', 'no-store');
     const params = new URLSearchParams({ response_type: 'code', client_id: SPOTIFY_CLIENT_ID, scope: SCOPES, redirect_uri: SPOTIFY_REDIRECT_URI, state });
@@ -51,6 +51,10 @@ router.get('/callback', async (req, res) => {
     const { access_token, refresh_token, expires_in } = tokenResp.data;
     const { data: perfil } = await spotify.request({ url: 'https://api.spotify.com/v1/me', headers: { Authorization: `Bearer ${access_token}` } });
     const known = await db.query('SELECT id FROM usuarios_spotify WHERE spotify_user_id=$1', [perfil.id]);
+    if (rows[0].valor.together) {
+      if (!known.rows.length) return res.sendStatus(403);
+      return await require('./together').iniciar(res, known.rows[0].id);
+    }
     const permitidos = (process.env.SPOTIFY_ALLOWED_USER_IDS || '').split(',').map((id) => id.trim()).filter(Boolean);
     if (!known.rows.length && !permitidos.includes(perfil.id)) return res.status(403).send('Esta cuenta no está autorizada para este dúo.');
     await db.query(`INSERT INTO usuarios_spotify

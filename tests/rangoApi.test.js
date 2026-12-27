@@ -41,6 +41,12 @@ describeDb('Filtros HTTP con PostgreSQL temporal', () => {
     '/music-match?periodo=7d', '/historial-item?id=1&periodo=all'])('%s devuelve datos', async (ruta) => {
     expect((await fetch(base + ruta)).status).toBe(200);
   });
+  test("catálogo por nombre sin depender del periodo", async () => {
+    const respuesta = await fetch(base + "/catalogo?q=ART");
+    expect((await respuesta.json())[0]).toMatchObject({tipo:"artistas",nombre:"Artista"});
+    expect(await (await fetch(base + "/catalogo?q=%25%25")).json()).toEqual([]);
+    expect((await fetch(base + "/catalogo?q=a")).status).toBe(400);
+  });
   test('rechaza un filtro inválido', async () => {
     expect((await fetch(base + '/charts?periodo=2y')).status).toBe(400);
   });

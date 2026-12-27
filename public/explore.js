@@ -38,7 +38,7 @@
       <div class="ex-title"><small class="mono">${tipos[tipo][0]}</small>
       <h2>${escaparHTML(item.nombre)}</h2>
       ${datos.length ? `<p>${datos.map(escaparHTML).join(' · ')}</p>` : ''}
-      ${enlaceSpotify(tipo, id, 'Abrir en Spotify ↗')}</div>
+      ${enlaceSpotify(tipo, id, 'Abrir en Spotify ↗')}<button class="duo-save" data-category="${tipo}" data-id="${id}" type="button">♡ Guardar o enviar</button></div>
       </section>
       <section class="ex-body">
         <div class="ex-tabs">${tipos[tipo][2].map(t => `<button type="button" data-section="${t}" aria-pressed="${t === seccion}">${tipos[t][1]}</button>`).join('')}</div>

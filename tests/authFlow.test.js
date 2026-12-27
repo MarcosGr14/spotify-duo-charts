@@ -54,3 +54,23 @@ test('explica una etiqueta inválida sin registrarla en el aviso', async () => {
     warn.mockRestore();
   }
 });
+
+test('el acceso a Dúo crea una sesión sin reescribir los tokens del historial', async () => {
+  db.query.mockImplementation(async sql => {
+    if (sql.includes('DELETE FROM app_private.runtime')) return { rows:[{valor:{together:true}}] };
+    if (sql.includes('SELECT id FROM usuarios_spotify')) return { rows:[{id:7}] };
+    return { rows:[] };
+  });
+  spotify.request.mockResolvedValueOnce({ data:{ access_token:'temporary' } })
+    .mockResolvedValueOnce({ data:{ id:'known' } });
+  const response = await fetch(base+'/callback?state='+'a'.repeat(64)+'&code=code',
+    { redirect:'manual', headers:{cookie:'duo_oauth=browser'} });
+  expect(response.status).toBe(302);
+  expect(response.headers.get('location')).toBe('/#duo');
+  const cookie = response.headers.get('set-cookie');
+  expect(cookie).toMatch(/duo_session=[a-f0-9]{64};.*Path=\/api\/duo;.*HttpOnly.*SameSite=Lax/);
+  const sesion = db.query.mock.calls.find(([sql])=>sql.includes('INSERT INTO app_private.duo_sessions'));
+  expect(sesion[1][1]).toBe(7);
+  expect(cookie).not.toContain(sesion[1][0]);
+  expect(db.query.mock.calls.some(([sql])=>/(INSERT INTO|UPDATE) usuarios_spotify/.test(sql))).toBe(false);
+});

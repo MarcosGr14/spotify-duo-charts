@@ -38,6 +38,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 app.use(authRouter);
+app.use('/api/duo', require('./together').router);
 app.use('/api', require('./responseCache').responseCache, chartsApiRouter);
 app.use('/api/integrations', integrationsApiRouter);
 // ------------------------------------------------------------

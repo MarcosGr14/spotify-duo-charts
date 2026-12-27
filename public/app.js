@@ -119,9 +119,9 @@ function aplicarFiltros(guardar = true) {
 }
 
 const TITULOS_POR_VISTA = {
-  songs: { titulo: 'Top Songs', label: 'Title' },
-  artists: { titulo: 'Top Artists', label: 'Artist' },
-  albums: { titulo: 'Top Albums', label: 'Album' }
+  songs: { titulo: 'Top canciones', label: 'Título' },
+  artists: { titulo: 'Top artistas', label: 'Artista' },
+  albums: { titulo: 'Top álbumes', label: 'Álbum' }
 };
 
 const VISTA_A_TIPO = { songs: 'canciones', artists: 'artistas', albums: 'albumes' };
@@ -310,8 +310,8 @@ async function actualizarTicker() {
               <img class="now-art" src="${imagenSegura(u.usuario_imagen)}" alt="" />
               <div class="now-info">
                 <div class="now-user-row"><span class="now-user">${escaparHTML(String(u.nombre_display).toUpperCase())}</span></div>
-                <div class="reconnect-msg">Account disconnected</div>
-                <a class="reconnect-btn" href="/login/${slug}">Reconnect</a>
+                <div class="reconnect-msg">Cuenta desconectada</div>
+                <a class="reconnect-btn" href="/login/${slug}">Reconectar</a>
               </div>
             </div>`;
         }
@@ -323,7 +323,7 @@ async function actualizarTicker() {
               <img class="now-art" src="${placeholderArt()}" alt="" />
               <div class="now-info">
                 <div class="now-user-row"><span class="now-user">${escaparHTML(String(u.nombre_display).toUpperCase())}</span></div>
-                <div class="now-status">Not listening right now</div>
+                <div class="now-status">Sin reproducción activa</div>
               </div>
             </div>`;
         }
@@ -342,7 +342,7 @@ async function actualizarTicker() {
             <div class="now-info">
               <div class="now-user-row">
                 <span class="now-user">${escaparHTML(String(u.nombre_display).toUpperCase())}</span>
-                <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+                <span class="live-badge"><span class="live-dot"></span>AHORA</span>
               </div>
               <div class="now-track">${enlaceSpotify('canciones', u.spotify_id, u.cancion)}</div>
               <div class="now-artist">${escaparHTML(u.artistas || '')}</div>
@@ -413,12 +413,12 @@ function renderTopCompartido({ artEl, nameEl, playsEl, item, esAvatar, mensajeVa
   artEl.src = imagenSegura(item.imagen_url);
   artEl.alt = item.nombre;
   nameEl.innerHTML = enlaceSpotify(esAvatar ? 'artistas' : 'canciones', item.spotify_id, item.nombre);
-  playsEl.textContent = `${item.reproducciones_totales}× combined plays`;
+  playsEl.textContent = `${item.reproducciones_totales}× reproducciones entre ambos`;
 }
 
 function renderBalance(balance) {
   if (!balance || !balance.length) {
-    el.balanceRows.innerHTML = '<p class="balance-detail">No listening data yet for this period.</p>';
+    el.balanceRows.innerHTML = '<p class="balance-detail">Sin escuchas en este periodo.</p>';
     return;
   }
 
@@ -462,7 +462,7 @@ async function cargarMusicMatch() {
     // Sub-stats: "N shared artists · M shared tracks"
     const artistasCompartidos = data.artistas_compartidos ?? 0;
     const tracksCompartidos = data.tracks_compartidos ?? 0;
-    el.matchSubstats.textContent = `${artistasCompartidos} shared artist${artistasCompartidos === 1 ? '' : 's'} · ${tracksCompartidos} shared track${tracksCompartidos === 1 ? '' : 's'}`;
+    el.matchSubstats.textContent = `En común · Artistas: ${artistasCompartidos} · Canciones: ${tracksCompartidos}`;
 
     renderTopCompartido({
       artEl: el.matchArtistArt,
@@ -470,7 +470,7 @@ async function cargarMusicMatch() {
       playsEl: el.matchArtistPlays,
       item: data.artista_principal,
       esAvatar: true,
-      mensajeVacio: 'No shared artists yet'
+      mensajeVacio: 'Sin artistas en común'
     });
 
     renderTopCompartido({
@@ -479,7 +479,7 @@ async function cargarMusicMatch() {
       playsEl: el.matchTrackPlays,
       item: data.track_principal,
       esAvatar: false,
-      mensajeVacio: 'No shared tracks yet'
+      mensajeVacio: 'Sin canciones en común'
     });
 
     renderBalance(data.balance);
@@ -510,7 +510,7 @@ function renderMostObsessedTrack(item) {
   if (!item) {
     el.insightObsessedArt.src = placeholderArt();
     el.insightObsessedArt.alt = '';
-    el.insightObsessedName.textContent = 'Not enough plays yet';
+    el.insightObsessedName.textContent = 'Sin suficientes escuchas';
     el.insightObsessedArtist.textContent = '';
     el.insightObsessedPlays.textContent = '';
     return;
@@ -519,24 +519,24 @@ function renderMostObsessedTrack(item) {
   el.insightObsessedArt.alt = item.nombre;
   el.insightObsessedName.innerHTML = enlaceSpotify('canciones', item.spotify_id, item.nombre);
   el.insightObsessedArtist.textContent = item.artista || '';
-  el.insightObsessedPlays.textContent = `${item.reproducciones_totales}× plays`;
+  el.insightObsessedPlays.textContent = `${item.reproducciones_totales} reproducciones`;
 }
 
 function renderNightOwl(nightOwl) {
   if (!nightOwl) {
-    el.insightOwlName.textContent = 'No late-night listening yet';
+    el.insightOwlName.textContent = 'Sin escuchas nocturnas';
     el.insightOwlDetail.textContent = '';
     return;
   }
   el.insightOwlName.textContent = nightOwl.nombre_display;
-  el.insightOwlDetail.textContent = `${nightOwl.reproducciones_nocturnas} late-night plays · ${nightOwl.porcentaje_nocturno}%`;
+  el.insightOwlDetail.textContent = `${nightOwl.reproducciones_nocturnas} escuchas nocturnas · ${nightOwl.porcentaje_nocturno}%`;
 }
 
 function renderSharedObsession(item) {
   if (!item) {
     el.insightSharedArt.src = placeholderArt();
     el.insightSharedArt.alt = '';
-    el.insightSharedName.textContent = 'No shared obsession yet';
+    el.insightSharedName.textContent = 'Sin coincidencias aún';
     el.insightSharedArtist.textContent = '';
     el.insightSharedDetail.textContent = '';
     return;
@@ -610,7 +610,7 @@ function renderTop3(items, titulo, subtitulo, esAvatar, mostrarVerTodo) {
   const ordenVisual = [i2, i1, i3].filter(Boolean);
 
   const verTodoBtn = mostrarVerTodo
-    ? `<button class="view-all-link" data-goto="songs">View Full Chart →</button>`
+    ? `<button class="view-all-link" data-goto="songs">Ver ranking completo →</button>`
     : '';
 
   const cardsHtml = ordenVisual
@@ -622,7 +622,7 @@ function renderTop3(items, titulo, subtitulo, esAvatar, mostrarVerTodo) {
           <img class="top3-art" src="${imagenSegura(item.portada)}" alt="" loading="lazy" />
           <div class="top3-name">${enlaceSpotify(mostrarVerTodo ? 'canciones' : state.tipo, item.spotify_id, item.nombre)}</div>
           ${item.subtitulo ? `<div class="top3-artist">${escaparHTML(item.subtitulo)}</div>` : ''}
-          <div class="top3-plays">${Number(item.veces_escuchada) || 0}× plays</div>
+          <div class="top3-plays">${Number(item.veces_escuchada) || 0} reproducciones</div>
           ${botonFicha(mostrarVerTodo ? 'canciones' : state.tipo, item.spotify_id, item.nombre, 'ex-podium')}
         </div>`;
     })
@@ -647,14 +647,14 @@ el.top3Section.addEventListener('click', (e) => {
 // ------------------------------------------------------------
 function renderFila(item, esAvatar, modoSinComparacion) {
   return `
-    <li class="chart-row" data-spotify-id="${escaparHTML(item.spotify_id || '')}" data-id="${Number(item.id)}" role="button" tabindex="0" aria-expanded="false" aria-label="View listening trend for ${escaparHTML(item.nombre)}">
+    <li class="chart-row" data-spotify-id="${escaparHTML(item.spotify_id || '')}" data-id="${Number(item.id)}" role="button" tabindex="0" aria-expanded="false" aria-label="Ver tendencia de ${escaparHTML(item.nombre)}">
       <span class="col-pos mono">${Number(item.posicion) || ''}</span>
       <div class="track-cell">
         <img class="track-art${esAvatar ? ' avatar' : ''}" src="${imagenSegura(item.portada)}" alt="" loading="lazy" />
         <div class="track-meta">
           <div class="track-name">${escaparHTML(item.nombre)}</div>
           ${item.subtitulo ? `<div class="track-artist">${escaparHTML(item.subtitulo)}</div>` : ''}
-          <div class="evolucion-hint">View trend ▾</div>
+          <div class="evolucion-hint">Ver tendencia ▾</div>
         </div>
       </div>
       <span class="col-plays">${Number(item.veces_escuchada) || 0}×</span>
@@ -677,7 +677,7 @@ let ultimaSolicitudChart = 0;
 const idsChartMostrados = new Set();
 
 // reset=true: cambió el tab/periodo/cuenta/búsqueda, arranca de cero.
-// reset=false: es "Load more", agrega al final de la lista.
+// reset=false: es "Cargar más", agrega al final de la lista.
 async function actualizarChart(reset = true) {
   if (!VISTA_A_TIPO[state.view] || (!reset && el.loadMoreBtn.disabled)) return;
   const offsetSolicitado = reset ? 0 : state.offset;
@@ -696,7 +696,7 @@ async function actualizarChart(reset = true) {
     el.loadMoreBtn.hidden = true;
     el.loadMoreBtn.disabled = true;
   } else {
-    el.loadMoreBtn.textContent = 'Loading…';
+    el.loadMoreBtn.textContent = 'Cargando…';
     el.loadMoreBtn.disabled = true;
   }
 
@@ -709,7 +709,7 @@ async function actualizarChart(reset = true) {
 
     el.loadingState.hidden = true;
     el.chartList.classList.remove('loading');
-    el.loadMoreBtn.textContent = 'Load more';
+    el.loadMoreBtn.textContent = 'Cargar más';
     el.loadMoreBtn.disabled = false;
 
     const esAvatar = state.tipo === 'artistas';
@@ -731,7 +731,7 @@ async function actualizarChart(reset = true) {
 
       if (!data.length) {
         el.chartList.innerHTML = '';
-        el.emptyState.textContent = 'Not enough data yet for this window. Keep listening and the chart will build itself.';
+        el.emptyState.textContent = 'No hay escuchas para estos filtros.';
         el.emptyState.hidden = false;
         el.retryChartBtn.hidden = true;
       } else {
@@ -752,19 +752,19 @@ async function actualizarChart(reset = true) {
     if (err.name === 'AbortError' || idSolicitud !== ultimaSolicitudChart) return;
     el.loadingState.hidden = true;
     el.chartList.classList.remove('loading');
-    el.loadMoreBtn.textContent = 'Load more';
+    el.loadMoreBtn.textContent = 'Cargar más';
     el.loadMoreBtn.disabled = false;
     if (reset) {
       el.chartList.innerHTML = '';
       el.emptyState.textContent = err.message.startsWith('HTTP')
-        ? `The server could not load this chart (${err.message}). Check the terminal for the database/API error.`
+        ? `No se pudo cargar el ranking (${err.message}).`
         : err instanceof TypeError
-          ? 'Could not reach the local server. Confirm it is running, then try again.'
-          : 'The server returned an invalid response. Check its terminal output, then try again.';
+          ? 'Sin conexión. Vuelve a intentarlo.'
+          : 'No se recibieron datos válidos.';
       el.emptyState.hidden = false;
       el.retryChartBtn.hidden = false;
     } else {
-      el.emptyState.textContent = 'Could not load more. Try again.';
+      el.emptyState.textContent = 'No se pudo cargar más. Vuelve a intentarlo.';
       el.emptyState.hidden = false;
     }
     console.error('Error consultando charts:', err);
@@ -786,7 +786,7 @@ async function exportarRankingCSV() {
   if (el.exportBtn.disabled) return;
   el.exportBtn.disabled = true;
   el.exportBtn.setAttribute('aria-busy', 'true');
-  el.exportStatus.textContent = 'Preparing export…';
+  el.exportStatus.textContent = 'Preparando archivo…';
 
   const parametrosBase = construirParams(0);
   const tipoExportado = parametrosBase.get('tipo');
@@ -808,10 +808,10 @@ async function exportarRankingCSV() {
     if (!Array.isArray(resultado)) throw new Error('Respuesta de ranking inválida');
     truncado = resultado.length > maxFilas;
     filas.push(...resultado.slice(0, maxFilas));
-    el.exportStatus.textContent = `Preparing ${filas.length.toLocaleString()} rows…`;
+    el.exportStatus.textContent = `Preparando ${filas.length.toLocaleString()} filas…`;
 
     if (!filas.length) {
-      el.exportStatus.textContent = 'No rows to export for these filters.';
+      el.exportStatus.textContent = 'No hay filas para exportar con estos filtros.';
       return;
     }
 
@@ -841,11 +841,11 @@ async function exportarRankingCSV() {
     enlace.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     el.exportStatus.textContent = truncado
-      ? `Exported ${filas.length.toLocaleString()} rows (maximum reached).`
-      : `Exported ${filas.length.toLocaleString()} rows.`;
+      ? `Se exportaron ${filas.length.toLocaleString()} filas (límite alcanzado).`
+      : `Se exportaron ${filas.length.toLocaleString()} filas.`;
   } catch (err) {
     console.error('Error exportando ranking:', err);
-    el.exportStatus.textContent = 'Export failed. Please try again.';
+    el.exportStatus.textContent = 'No se pudo exportar. Vuelve a intentarlo.';
   } finally {
     el.exportBtn.disabled = false;
     el.exportBtn.removeAttribute('aria-busy');
@@ -911,7 +911,7 @@ el.chartList.addEventListener('click', async (e) => {
   fila.setAttribute('aria-expanded', 'true');
   const detalle = document.createElement('li');
   detalle.className = 'chart-detail';
-  detalle.innerHTML = '<div class="mini-chart-loading">Loading trend…</div>';
+  detalle.innerHTML = '<div class="mini-chart-loading">Cargando tendencia…</div>';
   fila.after(detalle);
   detalle.insertAdjacentHTML('afterbegin', botonFicha(state.tipo, fila.dataset.spotifyId, fila.querySelector('.track-name').textContent));
   const grafico = detalle.querySelector('.mini-chart-loading');
@@ -956,7 +956,7 @@ async function cargarOverview() {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     if (signal.aborted || state.view !== 'overview') return;
-    renderTop3(data.slice(0, 3), 'Top Songs', 'Periodo seleccionado', false, true);
+    renderTop3(data.slice(0, 3), 'Top canciones', 'Periodo seleccionado', false, true);
   } catch (err) {
     if (err.name === 'AbortError') return;
     console.error('Error consultando overview:', err);
@@ -971,7 +971,7 @@ function moverMes(mes, delta) {
 
 function renderActivityScopes() {
   el.activityScopePills.innerHTML = [
-    `<button type="button" data-activity-scope="global" class="${state.activityScope === 'global' ? 'active' : ''}">All</button>`,
+    `<button type="button" data-activity-scope="global" class="${state.activityScope === 'global' ? 'active' : ''}">Dúo</button>`,
     ...state.usuarios.map((u) => `<button type="button" data-activity-scope="individual" data-activity-user="${u.id}" class="${state.activityScope === 'individual' && state.activityUserId === u.id ? 'active' : ''}">${escaparHTML(u.nombre_display)}</button>`)
   ].join('');
 }
@@ -1311,9 +1311,9 @@ function switchView(view) {
   });
   el.searchToggle.hidden = view === 'overview' || view === 'profile';
   const placeholders = {
-    songs: 'Search songs, artists, or albums…',
-    artists: 'Search artists…',
-    albums: 'Search albums or artists…'
+    songs: 'Buscar canciones, artistas o álbumes…',
+    artists: 'Buscar artistas…',
+    albums: 'Buscar álbumes o artistas…'
   };
   if (placeholders[view]) el.searchInput.placeholder = placeholders[view];
   cerrarBusqueda(false);
@@ -1399,7 +1399,7 @@ async function cargarUsuarios() {
 function renderScopePills() {
   el.scopePills.hidden = false;
   const botones = [
-    `<button data-scope="global" class="${state.scope === 'global' ? 'active' : ''}">All</button>`,
+    `<button data-scope="global" class="${state.scope === 'global' ? 'active' : ''}">Dúo</button>`,
     ...state.usuarios.map(
       (u) =>
         `<button data-scope="individual" data-usuario="${u.id}" class="${
