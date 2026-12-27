@@ -35,7 +35,7 @@ const SQL_CALENDARIO = `
   SELECT
     to_char(d.dia, 'YYYY-MM-DD') AS fecha,
     COALESCE(t.reproducciones, 0)::int AS reproducciones,
-    c.nombre AS cancion_destacada,
+    c.nombre AS cancion_destacada, c.spotify_track_id AS spotify_id,
     a.nombres AS artistas_destacados,
     cl.reproducciones AS reproducciones_cancion
   FROM dias d
@@ -89,14 +89,14 @@ const SQL_PRIMERAS_CANCIONES = `
     GROUP BY ca.cancion_id
   ),
   ordenadas AS (
-    SELECT m.usuario_id, m.cancion_id, m.primera_vez, c.nombre, a.nombres AS artista,
+    SELECT m.usuario_id, m.cancion_id, m.primera_vez, c.nombre, c.spotify_track_id AS spotify_id, a.nombres AS artista,
            COUNT(*) OVER (PARTITION BY m.usuario_id)::int AS total,
            ROW_NUMBER() OVER (PARTITION BY m.usuario_id ORDER BY m.primera_vez DESC, m.cancion_id)::int AS posicion
     FROM del_mes m
     JOIN canciones c ON c.id = m.cancion_id
     LEFT JOIN artistas a ON a.cancion_id = m.cancion_id
   )
-  SELECT usuario_id, total, nombre, artista,
+  SELECT usuario_id, total, nombre, spotify_id, artista,
          to_char(primera_vez AT TIME ZONE $3, 'YYYY-MM-DD') AS fecha
   FROM ordenadas
   WHERE posicion <= 5
@@ -118,13 +118,13 @@ const SQL_PRIMEROS_ARTISTAS = `
       AND ($4::int IS NULL OR p.usuario_id = $4::int)
   ),
   ordenados AS (
-    SELECT m.usuario_id, m.primera_vez, ar.nombre,
+    SELECT m.usuario_id, m.primera_vez, ar.nombre, ar.spotify_artist_id AS spotify_id,
            COUNT(*) OVER (PARTITION BY m.usuario_id)::int AS total,
            ROW_NUMBER() OVER (PARTITION BY m.usuario_id ORDER BY m.primera_vez DESC, m.artista_id)::int AS posicion
     FROM del_mes m
     JOIN artistas ar ON ar.id = m.artista_id
   )
-  SELECT usuario_id, total, nombre,
+  SELECT usuario_id, total, nombre, spotify_id,
          to_char(primera_vez AT TIME ZONE $3, 'YYYY-MM-DD') AS fecha
   FROM ordenados
   WHERE posicion <= 5
@@ -195,7 +195,7 @@ const SQL_DUO = `
     (SELECT COALESCE(MAX(total), 0)::int FROM presentaciones WHERE quien_primero = $5) AS presentadas_por_usuario_2,
     (
       SELECT jsonb_build_object(
-        'nombre', c.nombre,
+        'nombre', c.nombre, 'spotify_id', c.spotify_track_id,
         'artistas', COALESCE(a.nombres, ''),
         'portada', al.imagen_url,
         'reproducciones_usuario_1', cc.usuario_1,
@@ -278,6 +278,7 @@ function agruparNovedades(filas, tipo) {
     }
     agrupado.get(fila.usuario_id).recientes.push({
       nombre: fila.nombre,
+      spotify_id: fila.spotify_id,
       artista: fila.artista || null,
       fecha: fila.fecha
     });

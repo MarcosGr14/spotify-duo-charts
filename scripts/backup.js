@@ -73,7 +73,14 @@ async function verificar(file) {
   const connection = process.env.RESTORE_TEST_DATABASE_URL;
   if (!connection || connection === process.env.DATABASE_URL || connection === process.env.BACKUP_DATABASE_URL) throw new Error('Usar una base aislada RESTORE_TEST_DATABASE_URL, diferente de producción');
   const u = new URL(connection);
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) || !u.pathname.includes('duo_restore_test')) throw new Error('La restauración de prueba solo admite localhost y una base con nombre duo_restore_test');
+  // El cliente de pg y pg_restore deben usar el mismo destino local.
+  if (!['postgres:', 'postgresql:'].includes(u.protocol) ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) ||
+      u.pathname !== '/duo_restore_test' || u.hash ||
+      [...u.searchParams.keys()].some(key => key !== 'sslmode') ||
+      u.searchParams.getAll('sslmode').length > 1) {
+    throw new Error('La restauración de prueba solo admite localhost y la base duo_restore_test');
+  }
   const bundle = JSON.parse(open(await fs.readFile(file), process.env.BACKUP_PASSPHRASE));
   const dump = Buffer.from(bundle.dump, 'base64');
   if (crypto.createHash('sha256').update(dump).digest('hex') !== bundle.manifest.sha256) throw new Error('Respaldo dañado');

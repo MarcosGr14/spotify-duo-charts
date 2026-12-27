@@ -236,6 +236,14 @@
           <label class="custom-color" title="Elegir otro color"><input id="profile-custom-color" type="color" value="#ff5f6d" aria-label="Elegir color personalizado"><span>＋</span></label>
         </div>
       </div>
+      <details id="sync-center" class="activity-panel">
+        <summary>Sincronización y privacidad</summary>
+        <div id="sync-accounts" role="status"></div>
+        <button type="button" class="export-btn" id="sync-refresh">Actualizar estado</button>
+        <p>Consultamos el historial cada 5 minutos. «Al día» indica una consulta reciente. Los posibles huecos son avisos acumulados y no confirman que falten escuchas.</p>
+        <p>El acceso a estos datos es público. <a href="/privacidad.html">Privacidad y permisos</a>. Para reconectar una cuenta, abre Overview. Para retirar el acceso, entra en
+          <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Aplicaciones de Spotify</a> con esa cuenta, busca la aplicación y selecciona «Quitar acceso». Esta acción detiene el acceso de la aplicación a Spotify y requiere gestionar por separado los datos ya guardados.</p>
+      </details>
       <p class="profile-state" id="profile-loading" role="status">Preparando tu perfil…</p>
       <p class="profile-state" id="profile-error" role="alert" hidden>No pudimos cargar tu perfil. <button id="profile-retry" type="button">Reintentar</button></p>
       <div id="profile-content" hidden>
@@ -318,9 +326,9 @@
   </aside>
 
   <footer class="footer">
-    <span>Live updates every 20s</span>
+    <a href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer">Datos musicales de Spotify</a>
     <span>·</span>
-    <span>History refresh every 5 min</span>
+    <a href="/privacidad.html">Privacidad y permisos</a>
   </footer>
 
   <dialog class="rewind-dialog" id="rewind-dialog" aria-labelledby="rewind-heading">
@@ -346,6 +354,7 @@
       <p id="rewind-export-status" role="status"></p>
     </div>
   </dialog>
+  <script src="/spotifyStatus.js"></script>
   <script src="/app.js"></script>
   <script src="/rewind-export.js"></script>
   <script src="/rewind.js"></script>

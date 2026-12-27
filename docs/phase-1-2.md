@@ -96,3 +96,9 @@ mostrarlas. Codifica los símbolos para URL, comprueba el acceso por TLS y el ro
 de cada conexión antes de guardar DATABASE_URL y BACKUP_DATABASE_URL en .env.
 Después actualiza únicamente el secreto BACKUP_DATABASE_URL del repositorio.
 No imprime contraseñas ni modifica la conexión desplegada en Railway.
+
+El verificador local admite exclusivamente la ruta exacta `/duo_restore_test` en una URL PostgreSQL de bucle local. Solo acepta el parámetro opcional `sslmode` una vez. Usa una instancia PostgreSQL desechable y vacía, sin túneles ni reenvío de puertos. El ensayo comprueba conteos y descifrado de credenciales cifradas, sin validar acceso en vivo a Spotify.
+
+## Retirada de autorización
+
+La revocación en Spotify y la gestión de datos locales son procesos separados. El panel no ejecuta borrados. Ante una retirada, verificar la cuenta por un canal privado, registrar la fecha, detener el acceso y el tratamiento individual, y gestionar la eliminación en un máximo de cinco días según la [política de Spotify](https://developer.spotify.com/policy). Incluir cachés, exportaciones gestionadas y respaldos en la revisión. La caducidad ordinaria del respaldo no cubre por sí sola ese plazo. No restaurar datos retirados. La aplicación todavía no automatiza este procedimiento.

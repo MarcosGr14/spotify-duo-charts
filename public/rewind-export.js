@@ -79,6 +79,7 @@
       return y + size * 1.2;
     }
     texto('DUO CHARTS · REWIND ' + anio, 160, 36, acento);
+    texto('Datos musicales de Spotify', 220, 30, '#f7f4f6');
     let y = 510;
     if (slide.imagen && fondo) {
       const corto = Math.min(fondo.width, fondo.height);

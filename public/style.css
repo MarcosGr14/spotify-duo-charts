@@ -1396,3 +1396,22 @@ button, summary { -webkit-user-select: none; user-select: none; }
   .rewind-toolbar .export-btn { padding-inline: 11px; }
   .rewind-toolbar select { max-width: 100px; }
 }
+
+#sync-center { margin: 12px 0; font-size: 14px; }
+#sync-center summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+#sync-center p { line-height: 1.6; color: #bbbcc6; margin: 12px 0 0; }
+#sync-center a, .spotify-link { color: inherit; text-underline-offset: 3px; }
+#sync-accounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin: 12px 0; }
+#sync-accounts article { background: var(--elevated); border-radius: var(--radius-md); padding: 14px; overflow-wrap: anywhere; }
+#sync-accounts h3 { margin: 0 0 4px; font-size: 16px; }
+#sync-accounts dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 0; font-size: 13px; }
+#sync-accounts dt { color: #bbbcc6; }
+#sync-accounts dd { margin: 0; text-align: right; }
+.sync-ok { color: var(--up); }
+.sync-review { color: #ffc177; }
+
+.privacy-page { max-width: 710px; padding: 32px 20px 60px; margin: auto; line-height: 1.65; }
+.privacy-page h1 { line-height: 1.2; margin: 32px 0 18px; }
+.privacy-page h2 { font-size: 1.2rem; margin: 28px 0 10px; }
+.privacy-page p, .privacy-page li { color: #d4d4dd; margin-bottom: 12px; }
+.privacy-page a, .footer a { color: var(--text); text-underline-offset: 3px; }

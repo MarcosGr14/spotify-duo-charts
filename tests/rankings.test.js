@@ -85,6 +85,7 @@ describeSiHayDB('cálculo de rankings (requiere TEST_DATABASE_URL)', () => {
     await reproducir(idC, 1);
 
     const { rows } = await pool.query(QUERY_CANCIONES, [7, null, 20, 0, null]);
+    expect(rows.map((r) => r.spotify_id)).toEqual(['t1', 't2', 't3']);
 
     expect(rows.map((r) => r.nombre)).toEqual([
       'La más escuchada',

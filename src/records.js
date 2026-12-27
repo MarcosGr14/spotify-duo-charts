@@ -26,7 +26,7 @@ async function reproduccionesPorCancionConArtista(dias, database, rango) {
        JOIN artistas ar ON ar.id = ca.artista_id
        GROUP BY ca.cancion_id
      )
-     SELECT p.usuario_id, p.cancion_id, c.nombre, al.imagen_url, apc.artista, p.plays
+     SELECT p.usuario_id, p.cancion_id, c.spotify_track_id AS spotify_id, c.nombre, al.imagen_url, apc.artista, p.plays
      FROM plays_por_cancion p
      JOIN canciones c ON c.id = p.cancion_id
      LEFT JOIN albumes al ON al.id = c.album_id
@@ -51,6 +51,7 @@ function calcularMostObsessedTrack(filasCanciones, u1Id, u2Id) {
       porCancion.set(fila.cancion_id, {
         cancion_id: fila.cancion_id,
         nombre: fila.nombre,
+        spotify_id: fila.spotify_id,
         artista: fila.artista,
         imagen_url: fila.imagen_url,
         total: 0
@@ -67,6 +68,7 @@ function calcularMostObsessedTrack(filasCanciones, u1Id, u2Id) {
 
   return {
     nombre: ganadora.nombre,
+    spotify_id: ganadora.spotify_id,
     artista: ganadora.artista,
     imagen_url: ganadora.imagen_url,
     reproducciones_totales: ganadora.total
@@ -141,6 +143,7 @@ function calcularSharedObsession(filasCanciones, u1Id, u2Id) {
       porCancion.set(fila.cancion_id, {
         cancion_id: fila.cancion_id,
         nombre: fila.nombre,
+        spotify_id: fila.spotify_id,
         artista: fila.artista,
         imagen_url: fila.imagen_url,
         plays_u1: 0,
@@ -168,6 +171,7 @@ function calcularSharedObsession(filasCanciones, u1Id, u2Id) {
   const ganadora = compartidas[0];
   return {
     nombre: ganadora.nombre,
+    spotify_id: ganadora.spotify_id,
     artista: ganadora.artista,
     imagen_url: ganadora.imagen_url,
     plays_usuario_1: ganadora.plays_u1,

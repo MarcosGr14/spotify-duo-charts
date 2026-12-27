@@ -344,7 +344,7 @@ async function actualizarTicker() {
                 <span class="now-user">${escaparHTML(String(u.nombre_display).toUpperCase())}</span>
                 <span class="live-badge"><span class="live-dot"></span>LIVE</span>
               </div>
-              <div class="now-track">${escaparHTML(u.cancion)}</div>
+              <div class="now-track">${enlaceSpotify('canciones', u.spotify_id, u.cancion)}</div>
               <div class="now-artist">${escaparHTML(u.artistas || '')}</div>
               ${
                 tieneProgreso
@@ -412,7 +412,7 @@ function renderTopCompartido({ artEl, nameEl, playsEl, item, esAvatar, mensajeVa
   }
   artEl.src = imagenSegura(item.imagen_url);
   artEl.alt = item.nombre;
-  nameEl.textContent = item.nombre;
+  nameEl.innerHTML = enlaceSpotify(esAvatar ? 'artistas' : 'canciones', item.spotify_id, item.nombre);
   playsEl.textContent = `${item.reproducciones_totales}× combined plays`;
 }
 
@@ -517,7 +517,7 @@ function renderMostObsessedTrack(item) {
   }
   el.insightObsessedArt.src = imagenSegura(item.imagen_url);
   el.insightObsessedArt.alt = item.nombre;
-  el.insightObsessedName.textContent = item.nombre;
+  el.insightObsessedName.innerHTML = enlaceSpotify('canciones', item.spotify_id, item.nombre);
   el.insightObsessedArtist.textContent = item.artista || '';
   el.insightObsessedPlays.textContent = `${item.reproducciones_totales}× plays`;
 }
@@ -553,7 +553,7 @@ function renderSharedObsession(item) {
 
   el.insightSharedArt.src = imagenSegura(item.imagen_url);
   el.insightSharedArt.alt = item.nombre;
-  el.insightSharedName.textContent = item.nombre;
+  el.insightSharedName.innerHTML = enlaceSpotify('canciones', item.spotify_id, item.nombre);
   el.insightSharedArtist.textContent = item.artista || '';
   el.insightSharedDetail.textContent = `${nombreU1} ${item.plays_usuario_1} · ${nombreU2} ${item.plays_usuario_2}`;
 }
@@ -588,6 +588,12 @@ async function cargarInsights() {
 // ------------------------------------------------------------
 // Top 3 destacado
 // ------------------------------------------------------------
+function enlaceSpotify(tipo, id, texto) {
+  const url = urlSpotify(tipo, id);
+  const etiqueta = escaparHTML(texto);
+  return url ? `<a class="spotify-link" href="${url}" target="_blank" rel="noopener noreferrer" title="Abrir en Spotify">${etiqueta}</a>` : etiqueta;
+}
+
 function renderTop3(items, titulo, subtitulo, esAvatar, mostrarVerTodo) {
   if (!items.length) {
     el.top3Section.innerHTML = '';
@@ -608,7 +614,7 @@ function renderTop3(items, titulo, subtitulo, esAvatar, mostrarVerTodo) {
       <div class="top3-card${esFeatured ? ' featured' : ''}${esAvatar ? ' avatar' : ''}" data-id="${Number(item.id)}">
           <div class="top3-rank mono">#${item.posicion}</div>
           <img class="top3-art" src="${imagenSegura(item.portada)}" alt="" loading="lazy" />
-          <div class="top3-name">${escaparHTML(item.nombre)}</div>
+          <div class="top3-name">${enlaceSpotify(mostrarVerTodo ? 'canciones' : state.tipo, item.spotify_id, item.nombre)}</div>
           ${item.subtitulo ? `<div class="top3-artist">${escaparHTML(item.subtitulo)}</div>` : ''}
           <div class="top3-plays">${Number(item.veces_escuchada) || 0}× plays</div>
         </div>`;
@@ -634,7 +640,7 @@ el.top3Section.addEventListener('click', (e) => {
 // ------------------------------------------------------------
 function renderFila(item, esAvatar, modoSinComparacion) {
   return `
-    <li class="chart-row" data-id="${Number(item.id)}" role="button" tabindex="0" aria-expanded="false" aria-label="View listening trend for ${escaparHTML(item.nombre)}">
+    <li class="chart-row" data-spotify-id="${escaparHTML(item.spotify_id || '')}" data-id="${Number(item.id)}" role="button" tabindex="0" aria-expanded="false" aria-label="View listening trend for ${escaparHTML(item.nombre)}">
       <span class="col-pos mono">${Number(item.posicion) || ''}</span>
       <div class="track-cell">
         <img class="track-art${esAvatar ? ' avatar' : ''}" src="${imagenSegura(item.portada)}" alt="" loading="lazy" />
@@ -802,7 +808,7 @@ async function exportarRankingCSV() {
       return;
     }
 
-    const headers = ['Period', 'Scope', 'Search', 'Position', 'Name', 'Artist', 'Plays', 'Rank change'];
+    const headers = ['Period', 'Scope', 'Search', 'Position', 'Name', 'Artist', 'Plays', 'Rank change', 'Spotify URL'];
     const lineas = [headers.map(campoCSV).join(',')];
     for (const fila of filas) {
       lineas.push([
@@ -813,7 +819,8 @@ async function exportarRankingCSV() {
         fila.nombre,
         fila.subtitulo,
         Number(fila.veces_escuchada) || 0,
-        fila.cambio == null ? '' : Number(fila.cambio)
+        fila.cambio == null ? '' : Number(fila.cambio),
+        urlSpotify(tipoExportado, fila.spotify_id)
       ].map(campoCSV).join(','));
     }
 
@@ -911,6 +918,7 @@ el.chartList.addEventListener('click', async (e) => {
       <div class="mini-chart-wrap">
         <span class="mini-chart-label">Últimos días del periodo</span>
         ${construirMiniGrafico(dias)}
+        ${fila.dataset.spotifyId ? enlaceSpotify(state.tipo, fila.dataset.spotifyId, 'Abrir en Spotify') : ''}
       </div>`;
   } catch (err) {
     detalle.innerHTML = '<div class="mini-chart-loading">Could not load trend.</div>';
@@ -1039,18 +1047,18 @@ function renderCalendarioActividad(filas) {
 function mostrarDetalleDia(dia) {
   if (!dia) return;
   const fecha = new Intl.DateTimeFormat('es-PA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${dia.fecha}T12:00:00Z`));
-  el.activityDayDetail.innerHTML = `<strong>${escaparHTML(fecha)}</strong><span>${dia.reproducciones} reproducciones</span>${dia.cancion_destacada ? `<p>Más escuchada: <b>${escaparHTML(dia.cancion_destacada)}</b>${dia.artistas_destacados ? ` · ${escaparHTML(dia.artistas_destacados)}` : ''}</p>` : '<p>Sin reproducciones registradas este día.</p>'}`;
+  el.activityDayDetail.innerHTML = `<strong>${escaparHTML(fecha)}</strong><span>${dia.reproducciones} reproducciones</span>${dia.cancion_destacada ? `<p>Más escuchada: <b>${enlaceSpotify('canciones', dia.spotify_id, dia.cancion_destacada)}</b>${dia.artistas_destacados ? ` · ${escaparHTML(dia.artistas_destacados)}` : ''}</p>` : '<p>Sin reproducciones registradas este día.</p>'}`;
 }
 
 function renderDescubrimientos(items) {
-  el.activityDiscoveries.innerHTML = items.map((u) => `<div class="discovery-person"><h4>${escaparHTML(u.nombre_display)}</h4><p><b>${u.canciones.total || 0}</b> canciones y <b>${u.artistas.total || 0}</b> artistas nuevos registrados este mes</p><ul>${[...u.canciones.recientes.map((n) => ({ ...n, tipo: 'Canción' })), ...u.artistas.recientes.slice(0, 3).map((n) => ({ ...n, tipo: 'Artista' }))].slice(0, 5).map((n) => `<li><span>${escaparHTML(n.tipo)} · ${escaparHTML(n.nombre)}${n.artista ? ` — ${escaparHTML(n.artista)}` : ''}</span><time>${escaparHTML(n.fecha)}</time></li>`).join('') || '<li class="muted-row">No hay primeros registros este mes.</li>'}</ul></div>`).join('') || '<p class="activity-empty">No hay cuentas para mostrar.</p>';
+  el.activityDiscoveries.innerHTML = items.map((u) => `<div class="discovery-person"><h4>${escaparHTML(u.nombre_display)}</h4><p><b>${u.canciones.total || 0}</b> canciones y <b>${u.artistas.total || 0}</b> artistas nuevos registrados este mes</p><ul>${[...u.canciones.recientes.map((n) => ({ ...n, tipo: 'Canción' })), ...u.artistas.recientes.slice(0, 3).map((n) => ({ ...n, tipo: 'Artista' }))].slice(0, 5).map((n) => `<li><span>${escaparHTML(n.tipo)} · ${enlaceSpotify(n.tipo === 'Artista' ? 'artistas' : 'canciones', n.spotify_id, n.nombre)}${n.artista ? ` — ${escaparHTML(n.artista)}` : ''}</span><time>${escaparHTML(n.fecha)}</time></li>`).join('') || '<li class="muted-row">No hay primeros registros este mes.</li>'}</ul></div>`).join('') || '<p class="activity-empty">No hay cuentas para mostrar.</p>';
 }
 
 function renderDuo(duo) {
   el.activityDuoPanel.hidden = !duo;
   if (!duo) return;
   const destacado = duo.cancion_compartida_destacada;
-  el.activityDuo.innerHTML = `<div class="duo-metrics"><div><strong>${duo.dias_compartidos || 0}</strong><span>días escuchando ambos</span></div><div><strong>${duo.canciones_compartidas || 0}</strong><span>canciones compartidas</span></div><div><strong>${duo.artistas_compartidos || 0}</strong><span>artistas compartidos</span></div></div>${destacado ? `<div class="shared-track"><img src="${imagenSegura(destacado.portada)}" alt=""/><div><b>${escaparHTML(destacado.nombre)}</b><span>${escaparHTML(destacado.artistas)}</span><small>${destacado.reproducciones_usuario_1 + destacado.reproducciones_usuario_2} reproducciones entre ambos</small></div></div>` : '<p class="activity-empty">Aún no hay canciones escuchadas por ambas cuentas este mes.</p>'}<p class="presentation-note">Primeros registros de canciones ya escuchadas por la otra cuenta: ${duo.presentaciones.map((p) => `${escaparHTML(p.nombre_display)} ${p.total}`).join(' · ')}</p>`;
+  el.activityDuo.innerHTML = `<div class="duo-metrics"><div><strong>${duo.dias_compartidos || 0}</strong><span>días escuchando ambos</span></div><div><strong>${duo.canciones_compartidas || 0}</strong><span>canciones compartidas</span></div><div><strong>${duo.artistas_compartidos || 0}</strong><span>artistas compartidos</span></div></div>${destacado ? `<div class="shared-track"><img src="${imagenSegura(destacado.portada)}" alt=""/><div><b>${enlaceSpotify('canciones', destacado.spotify_id, destacado.nombre)}</b><span>${escaparHTML(destacado.artistas)}</span><small>${destacado.reproducciones_usuario_1 + destacado.reproducciones_usuario_2} reproducciones entre ambos</small></div></div>` : '<p class="activity-empty">Aún no hay canciones escuchadas por ambas cuentas este mes.</p>'}<p class="presentation-note">Primeros registros de canciones ya escuchadas por la otra cuenta: ${duo.presentaciones.map((p) => `${escaparHTML(p.nombre_display)} ${p.total}`).join(' · ')}</p>`;
 }
 
 const CLAVE_COLORES_PERFIL = 'spotify-duo-profile-colors';
@@ -1131,8 +1139,9 @@ async function cargarPerfil() {
   }
 }
 
-function renderListaPersonal(elemento, filas, avatar = false) {
-  elemento.innerHTML = filas.length ? filas.slice(0, 5).map((fila, indice) => `<div class="profile-top-row"><span class="profile-rank mono">${String(indice + 1).padStart(2, '0')}</span><img class="${avatar ? 'avatar' : ''}" src="${imagenSegura(fila.portada)}" alt="" loading="lazy"><div><b>${escaparHTML(fila.nombre)}</b>${fila.subtitulo ? `<span>${escaparHTML(fila.subtitulo)}</span>` : ''}</div><small>${Number(fila.veces_escuchada) || 0} plays</small></div>`).join('') : '<p class="activity-empty">Todavía no hay suficiente historial.</p>';
+function renderListaPersonal(elemento, filas, tipo = 'canciones') {
+  const avatar = tipo === 'artistas';
+  elemento.innerHTML = filas.length ? filas.slice(0, 5).map((fila, indice) => `<div class="profile-top-row"><span class="profile-rank mono">${String(indice + 1).padStart(2, '0')}</span><img class="${avatar ? 'avatar' : ''}" src="${imagenSegura(fila.portada)}" alt="" loading="lazy"><div><b>${enlaceSpotify(tipo, fila.spotify_id, fila.nombre)}</b>${fila.subtitulo ? `<span>${escaparHTML(fila.subtitulo)}</span>` : ''}</div><small>${Number(fila.veces_escuchada) || 0} plays</small></div>`).join('') : '<p class="activity-empty">Todavía no hay suficiente historial.</p>';
 }
 
 function etiquetaCambioPersonal(item) {
@@ -1149,12 +1158,12 @@ function renderPerfil(datos) {
   const descubrimiento = datos.actividad.descubrimientos.find((item) => item.usuario_id === datos.usuario.id) || { canciones: { total: 0 }, artistas: { total: 0 } };
   el.profileStats.innerHTML = `<article class="profile-stat-card"><span>Racha actual</span><strong>${racha.racha_actual}<small> días</small></strong><em>Récord personal: ${racha.mejor_racha} días</em></article><article class="profile-stat-card"><span>Días con música</span><strong>${racha.dias_activos}</strong><em>En el periodo seleccionado</em></article><article class="profile-stat-card"><span>Nuevos registros este mes</span><strong>${descubrimiento.canciones.total + descubrimiento.artistas.total}</strong><em>${descubrimiento.canciones.total} canciones · ${descubrimiento.artistas.total} artistas</em></article>`;
   renderListaPersonal(el.profileTopSongs, datos.cancionesAll);
-  renderListaPersonal(el.profileTopArtists, datos.artistasAll, true);
-  renderListaPersonal(el.profileTopAlbums, datos.albumesAll);
+  renderListaPersonal(el.profileTopArtists, datos.artistasAll, 'artistas');
+  renderListaPersonal(el.profileTopAlbums, datos.albumesAll, 'albumes');
   const cancion = datos.canciones30;
   const artista = datos.artistas30;
   const novedades = [...(descubrimiento.canciones.recientes || []).slice(0, 2).map((item) => item.nombre), ...(descubrimiento.artistas.recientes || []).slice(0, 2).map((item) => item.nombre)];
-  el.profileRecapPreview.innerHTML = `<div class="recap-cover"><img src="${imagenSegura(cancion?.portada)}" alt="" crossorigin="anonymous"><span>YOUR SOUND, YOUR STORY</span></div><div class="recap-details"><span class="mono">${escaparHTML(datos.usuario.nombre_display)} · ${escaparHTML(datos.actividad.mes)}</span><h4>Tu música<br>en este momento.</h4><div class="recap-feature"><small>CANCIÓN MÁS ESCUCHADA · PERIODO SELECCIONADO</small><b>${escaparHTML(cancion?.nombre || 'Tu próxima favorita está por llegar')}</b><span>${escaparHTML(cancion?.subtitulo || 'Sigue escuchando para crear tu recap')}</span><em>${cancion ? `${cancion.veces_escuchada} reproducciones · ` : ''}${etiquetaCambioPersonal(cancion)}</em></div><div class="recap-feature"><small>ARTISTA DESTACADO · PERIODO SELECCIONADO</small><b>${escaparHTML(artista?.nombre || 'Aún sin artista destacado')}</b><em>${artista ? `${artista.veces_escuchada} reproducciones · ` : ''}${etiquetaCambioPersonal(artista)}</em></div><div class="recap-footer"><span>Racha actual <b>${racha.racha_actual} días</b></span><span>Primeros registros <b>${novedades.length ? novedades.map(escaparHTML).join(' · ') : 'Este mes'}</b></span></div></div>`;
+  el.profileRecapPreview.innerHTML = `<div class="recap-cover"><img src="${imagenSegura(cancion?.portada)}" alt="" crossorigin="anonymous"><span>YOUR SOUND, YOUR STORY</span></div><div class="recap-details"><span class="mono">${escaparHTML(datos.usuario.nombre_display)} · ${escaparHTML(datos.actividad.mes)}</span><h4>Tu música<br>en este momento.</h4><div class="recap-feature"><small>CANCIÓN MÁS ESCUCHADA · PERIODO SELECCIONADO</small><b>${enlaceSpotify('canciones', cancion?.spotify_id, cancion?.nombre || 'Tu próxima favorita está por llegar')}</b><span>${escaparHTML(cancion?.subtitulo || 'Sigue escuchando para crear tu recap')}</span><em>${cancion ? `${cancion.veces_escuchada} reproducciones · ` : ''}${etiquetaCambioPersonal(cancion)}</em></div><div class="recap-feature"><small>ARTISTA DESTACADO · PERIODO SELECCIONADO</small><b>${enlaceSpotify('artistas', artista?.spotify_id, artista?.nombre || 'Aún sin artista destacado')}</b><em>${artista ? `${artista.veces_escuchada} reproducciones · ` : ''}${etiquetaCambioPersonal(artista)}</em></div><div class="recap-footer"><span>Racha actual <b>${racha.racha_actual} días</b></span><span>Primeros registros <b>${novedades.length ? novedades.map(escaparHTML).join(' · ') : 'Este mes'}</b></span></div></div>`;
 }
 
 async function cargarImagenRecap(url) {
@@ -1202,7 +1211,7 @@ async function descargarRecap() {
       ctx.fillStyle = accent; ctx.font = '700 115px Manrope, sans-serif'; ctx.fillText('♪', 790, 280);
     }
     const text = (value, x, y, size, color, weight = 500) => { ctx.fillStyle = color; ctx.font = `${weight} ${size}px Manrope, sans-serif`; ctx.fillText(value, x, y, 850); };
-    text('DUO CHARTS  /  YOUR PROFILE', 78, 110, 23, accent, 700);
+    text('DUO CHARTS  /  DATOS DE SPOTIFY', 78, 110, 23, accent, 700);
     text(datos.usuario.nombre_display, 78, 215, 62, '#f6f6f8', 800);
     text(`YOUR LISTENING RECAP · ${datos.actividad.mes}`, 78, 270, 22, '#a2a3ad', 500);
     ctx.fillStyle = '#ffffff'; ctx.globalAlpha = .08; ctx.beginPath(); ctx.roundRect(70, 430, 940, 500, 28); ctx.fill(); ctx.globalAlpha = 1;
@@ -1499,3 +1508,45 @@ document.addEventListener('visibilitychange', () => {
 });
 
 init();
+
+const centroSync = document.getElementById('sync-center');
+const actualizarSync = document.getElementById('sync-refresh');
+const cuentasSync = document.getElementById('sync-accounts');
+
+function fechaSync(valor) {
+  if (!Number.isFinite(Date.parse(valor))) return 'Sin registro';
+  return new Date(valor).toLocaleString('es-PA', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Panama' });
+}
+
+async function consultarSync() {
+  if (actualizarSync.disabled) return;
+  actualizarSync.disabled = true;
+  cuentasSync.textContent = 'Consultando el estado…';
+  try {
+    const respuesta = await fetch('/api/usuarios', { cache: 'no-store' });
+    if (!respuesta.ok) throw new Error();
+    const cuentas = await respuesta.json();
+    cuentasSync.innerHTML = cuentas.map(cuenta => {
+      const estado = estadoSync(cuenta);
+      return `<article>
+        <h3>${escaparHTML(cuenta.nombre_display)}</h3>
+        <strong class="${estado === 'Al día' ? 'sync-ok' : 'sync-review'}">${estado}</strong>
+        <dl>
+          <dt>Último éxito (Panamá)</dt><dd>${fechaSync(cuenta.ultima_sincronizacion_en)}</dd>
+          <dt>Último intento (Panamá)</dt><dd>${fechaSync(cuenta.ultimo_intento_en)}</dd>
+          <dt>Elementos fallidos</dt><dd>${Number(cuenta.elementos_fallidos)}</dd>
+          <dt>Posibles huecos</dt><dd>${Number(cuenta.posibles_huecos)}</dd>
+        </dl>
+      </article>`;
+    }).join('') || 'Aún no hay cuentas vinculadas.';
+  } catch {
+    cuentasSync.textContent = 'No pudimos consultar el estado. Vuelve a intentarlo.';
+  } finally {
+    actualizarSync.disabled = false;
+  }
+}
+
+centroSync.addEventListener('toggle', () => {
+  if (centroSync.open) consultarSync();
+});
+actualizarSync.addEventListener('click', consultarSync);

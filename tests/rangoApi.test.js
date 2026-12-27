@@ -55,6 +55,10 @@ describeDb('Filtros HTTP con PostgreSQL temporal', () => {
     expect(datos.combinado.artistas_descubiertos).toEqual([]);
     expect(datos.usuarios[1].artistas_descubiertos).toEqual([{ id: 1, nombre: 'Artista' }]);
     expect(datos.music_match.top_compartidas).toHaveLength(1);
+    expect(datos.music_match.artista_principal.spotify_id).toBe('artist');
+    expect(datos.music_match.track_principal.spotify_id).toBe('song');
+    expect(datos.shared_obsession.spotify_id).toBe('song');
+    expect(datos.combinado.numero_uno.album.spotify_id).toBe('album');
     expect(datos.shared_obsession.reproducciones_totales).toBe(2);
     const cerrado = base + '/rewind?anio=' + (anio - 1);
     const primero = await fetch(cerrado);

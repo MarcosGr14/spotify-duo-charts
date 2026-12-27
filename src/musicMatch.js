@@ -10,12 +10,12 @@ const db = require('./db');
 // pasarle un Pool apuntando a TEST_DATABASE_URL sin tocar producción.
 async function reproduccionesPorArtista(dias, database, rango) {
   const { rows } = await database.query(
-    `SELECT r.usuario_id, ca.artista_id, ar.nombre, ar.imagen_url, COUNT(*)::int AS plays
+    `SELECT r.usuario_id, ca.artista_id, ar.nombre, ar.imagen_url, ar.spotify_artist_id AS spotify_id, COUNT(*)::int AS plays
      FROM reproducciones r
      JOIN cancion_artistas ca ON ca.cancion_id = r.cancion_id
      JOIN artistas ar ON ar.id = ca.artista_id
      WHERE (${rango ? '($1::timestamptz IS NULL OR r.reproducido_en >= $1) AND r.reproducido_en <= $2::timestamptz' : 'r.reproducido_en >= now() - make_interval(days => $1)'})
-     GROUP BY r.usuario_id, ca.artista_id, ar.nombre, ar.imagen_url`,
+     GROUP BY r.usuario_id, ca.artista_id, ar.nombre, ar.imagen_url, ar.spotify_artist_id`,
     rango ? [rango.desde, rango.hasta] : [dias]
   );
   return rows;
@@ -28,7 +28,7 @@ async function reproduccionesPorArtista(dias, database, rango) {
 // en JS.
 async function reproduccionesPorCancion(dias, database, rango) {
   const { rows } = await database.query(
-    `SELECT r.usuario_id, c.id AS cancion_id, c.nombre, al.imagen_url, COUNT(*)::int AS plays
+    `SELECT r.usuario_id, c.id AS cancion_id, c.nombre, al.imagen_url, c.spotify_track_id AS spotify_id, COUNT(*)::int AS plays
      FROM reproducciones r
      JOIN canciones c ON c.id = r.cancion_id
      LEFT JOIN albumes al ON al.id = c.album_id
@@ -72,6 +72,7 @@ async function calcularMusicMatch(dias, database = db, rango = null, incluirComp
     if (!porArtista.has(fila.artista_id)) {
       porArtista.set(fila.artista_id, {
         nombre: fila.nombre,
+        spotify_id: fila.spotify_id,
         imagen_url: fila.imagen_url,
         plays_u1: 0,
         plays_u2: 0
@@ -109,6 +110,7 @@ async function calcularMusicMatch(dias, database = db, rango = null, incluirComp
     if (!porCancion.has(fila.cancion_id)) {
       porCancion.set(fila.cancion_id, {
         nombre: fila.nombre,
+        spotify_id: fila.spotify_id,
         imagen_url: fila.imagen_url,
         plays_u1: 0,
         plays_u2: 0
@@ -136,6 +138,7 @@ async function calcularMusicMatch(dias, database = db, rango = null, incluirComp
     artista_principal: artistaPrincipal
       ? {
           nombre: artistaPrincipal.nombre,
+          spotify_id: artistaPrincipal.spotify_id,
           imagen_url: artistaPrincipal.imagen_url,
           reproducciones_totales: artistaPrincipal.plays_u1 + artistaPrincipal.plays_u2
         }
@@ -145,6 +148,7 @@ async function calcularMusicMatch(dias, database = db, rango = null, incluirComp
     track_principal: trackPrincipal
       ? {
           nombre: trackPrincipal.nombre,
+          spotify_id: trackPrincipal.spotify_id,
           imagen_url: trackPrincipal.imagen_url,
           reproducciones_totales: trackPrincipal.plays_u1 + trackPrincipal.plays_u2
         }

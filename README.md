@@ -76,3 +76,11 @@ El filtro de periodo y el selector de año se comparten entre las cinco vistas. 
 Rewind resume las dos cuentas y permite elegir una de ellas. Los minutos se estiman sumando la duración de las pistas con datos disponibles. Cada historia se puede descargar como PNG, o todas juntas como ZIP. El video se genera en el navegador, sin audio, mientras la pestaña está abierta. Compartir imágenes y grabar video dependen de las capacidades del navegador.
 
 No hay variables de entorno nuevas ni migraciones para esta funcionalidad. Se reutilizan `canciones.duracion_ms`, el índice de usuario y fecha y `app_private.runtime`. El primer acceso a cada año cerrado guarda una instantánea en esa tabla. Si se incorpora historial de un año cerrado después de crear su Rewind, su instantánea seguirá mostrando el resumen anterior hasta que se invalide específicamente esa entrada.
+
+## Sincronización y privacidad
+
+En **Perfil → Sincronización y privacidad** se muestra el último intento y el último éxito de cada cuenta en hora de Panamá. Se indica retraso al superar 15 minutos sin éxito. Los avisos de posibles huecos son acumulativos y no equivalen a un número de escuchas perdidas. **Actualizar estado** vuelve a consultar el servidor sin iniciar una sincronización con Spotify.
+
+La web y la API de consulta tienen acceso público en la configuración actual. Consulta [Privacidad y permisos](public/privacidad.html) para conocer los datos guardados, los proveedores y el procedimiento de desconexión. El enlace a [Aplicaciones de Spotify](https://www.spotify.com/account/apps/) permite gestionar los permisos de la cuenta iniciada en Spotify. La revocación externa requiere gestionar por separado los datos conservados en Duo Charts. Esta versión no implementa borrado automático.
+
+La canción en vivo y los nombres del podio enlazan a Spotify cuando existe un identificador válido. En las demás filas del ranking, expande el detalle para abrir el enlace.

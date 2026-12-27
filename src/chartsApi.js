@@ -47,6 +47,7 @@ router.get('/currently-playing', async (_req, res) => {
         u.necesita_reconexion,
         u.ultima_sincronizacion_en, u.ultimo_error_sync,
         c.nombre AS cancion,
+        c.spotify_track_id AS spotify_id,
         al.nombre AS album,
         al.imagen_url AS portada,
         c.duracion_ms,
@@ -59,7 +60,7 @@ router.get('/currently-playing', async (_req, res) => {
       LEFT JOIN albumes al ON al.id = c.album_id
       LEFT JOIN cancion_artistas ca ON ca.cancion_id = c.id
       LEFT JOIN artistas ar ON ar.id = ca.artista_id
-      GROUP BY u.id, u.nombre_display, u.imagen_url, u.necesita_reconexion, c.nombre, al.nombre, al.imagen_url, c.duracion_ms, ra.empezo_en, ra.actualizado_en
+      GROUP BY u.id, u.nombre_display, u.imagen_url, u.necesita_reconexion, c.spotify_track_id, c.nombre, al.nombre, al.imagen_url, c.duracion_ms, ra.empezo_en, ra.actualizado_en
       ORDER BY u.id
     `);
 
@@ -108,6 +109,7 @@ const QUERY_CANCIONES = `
   )
   SELECT
     c.id AS id,
+    c.spotify_track_id AS spotify_id,
     c.nombre AS nombre,
     string_agg(DISTINCT ar.nombre, ', ') AS subtitulo,
     al.imagen_url AS portada,
@@ -161,6 +163,7 @@ const QUERY_ARTISTAS = `
   )
   SELECT
     a.id AS id,
+    a.spotify_artist_id AS spotify_id,
     a.nombre AS nombre,
     NULL AS subtitulo,
     a.imagen_url AS portada,
@@ -205,6 +208,7 @@ const QUERY_ALBUMES = `
   )
   SELECT
     al.id AS id,
+    al.spotify_album_id AS spotify_id,
     al.nombre AS nombre,
     string_agg(DISTINCT ar.nombre, ', ') AS subtitulo,
     al.imagen_url AS portada,

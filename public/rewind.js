@@ -42,20 +42,20 @@
       ['#4d354b', '#8b526e', '#ffe6ee']
     ];
     return [
-      { titulo: 'Tu año en Spotify', fondo: artista, valor: String(data.anio), detalle: escucha.nombre_display + (data.parcial ? ' · año en curso' : '') },
+      { titulo: 'Tu año en Spotify', fondo: artista, destino: urlSpotify('artistas', top.artistas[0]?.spotify_id), valor: String(data.anio), detalle: escucha.nombre_display + (data.parcial ? ' · año en curso' : '') },
       { titulo: 'Minutos estimados', numero: escucha.minutos_estimados, valor: escucha.minutos_estimados === null ? 'Sin duración' : undefined,
         detalle: n.format(escucha.reproducciones) + ' reproducciones · ' + n.format(escucha.con_duracion) + ' con duración' },
-      { titulo: 'La canción del año', valor: cancion?.nombre || 'Por descubrir', detalle: destacado(cancion), imagen: cancion?.portada },
-      { titulo: 'Tus artistas más escuchados', lista: top.artistas.map((a) => a.nombre + ' · ' + n.format(a.veces_escuchada)), imagen: artista },
-      { titulo: 'El álbum del año', valor: album?.nombre || 'Por descubrir', detalle: destacado(album), imagen: album?.portada },
+      { titulo: 'La canción del año', valor: cancion?.nombre || 'Por descubrir', detalle: destacado(cancion), imagen: cancion?.portada, destino: urlSpotify('canciones', cancion?.spotify_id) },
+      { titulo: 'Tus artistas más escuchados', destinos: top.artistas.map(a => urlSpotify('artistas', a.spotify_id)), lista: top.artistas.map((a) => a.nombre + ' · ' + n.format(a.veces_escuchada)), imagen: artista },
+      { titulo: 'El álbum del año', valor: album?.nombre || 'Por descubrir', detalle: destacado(album), imagen: album?.portada, destino: urlSpotify('albumes', album?.spotify_id) },
       { titulo: 'Tu hora más musical', valor: escucha.reproducciones ? String(hora).padStart(2, '0') + ':00' : 'Por descubrir',
         detalle: data.zona_horaria, barras: escucha.horas },
       { titulo: 'El mes más activo', valor: fecha(escucha.mes_mas_activo?.fecha),
         detalle: escucha.dia_mas_activo ? 'Día con más escuchas: ' + fecha(escucha.dia_mas_activo.fecha) + ' · ' + n.format(escucha.dia_mas_activo.reproducciones) : '' },
       { titulo: 'La mejor racha', numero: escucha.mejor_racha, detalle: 'días consecutivos escuchando música' },
       { titulo: 'Music Match del dúo', valor: afinidad?.disponible ? afinidad.porcentaje + '%' : 'Por descubrir',
-        detalle: data.shared_obsession ? 'Obsesión compartida: ' + data.shared_obsession.nombre : '', imagen: data.shared_obsession?.imagen_url },
-      { titulo: 'Hasta el próximo Rewind', fondo: artista, numero: escucha.artistas_descubiertos.length, detalle: 'artistas escuchados por primera vez' }
+        detalle: data.shared_obsession ? 'Obsesión compartida: ' + data.shared_obsession.nombre : '', imagen: data.shared_obsession?.imagen_url, destino: urlSpotify('canciones', data.shared_obsession?.spotify_id) },
+      { titulo: 'Hasta el próximo Rewind', fondo: artista, destino: urlSpotify('artistas', top.artistas[0]?.spotify_id), numero: escucha.artistas_descubiertos.length, detalle: 'artistas escuchados por primera vez' }
     ].map((slide, i) => ({ ...slide, fondo: slide.fondo || slide.imagen, paleta: paletas[i] }));
   }
 
@@ -64,6 +64,14 @@
     nodo.textContent = contenido;
     if (clase) nodo.className = clase;
     return nodo;
+  }
+
+  function vinculo(url, etiqueta) {
+    const enlace = elemento('a', etiqueta, 'spotify-link');
+    enlace.href = url;
+    enlace.target = '_blank';
+    enlace.rel = 'noopener noreferrer';
+    return enlace;
   }
 
   function pintar() {
@@ -100,7 +108,11 @@
     }
     if (slide.lista) {
       const lista = elemento('ol', '');
-      for (const item of slide.lista) lista.append(elemento('li', item));
+      slide.lista.forEach((item, i) => {
+        const fila = elemento('li', item);
+        if (slide.destinos[i]) fila.replaceChildren(vinculo(slide.destinos[i], item));
+        lista.append(fila);
+      });
       if (!slide.lista.length) lista.append(elemento('li', 'Sin artistas registrados'));
       panel.append(lista);
     }
@@ -118,6 +130,7 @@
     if (slide.detalle) panel.append(elemento('p', slide.detalle));
     story.append(panel);
     status.textContent = (indice + 1) + ' de ' + slides.length;
+    if (slide.destino) status.append(' · ', vinculo(slide.destino, 'Abrir en Spotify'));
   }
 
   function cambiar(i) {
@@ -210,7 +223,7 @@
     }
   });
   story.addEventListener('pointerdown', (event) => {
-    if (!slides.length || !event.isPrimary || event.button !== 0) return;
+    if (event.target.closest('a') || !slides.length || !event.isPrimary || event.button !== 0) return;
     story.setPointerCapture(event.pointerId);
     pulsacion = { x: event.clientX, tiempo: performance.now() };
   });
