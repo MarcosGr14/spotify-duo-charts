@@ -594,6 +594,12 @@ function enlaceSpotify(tipo, id, texto) {
   return url ? `<a class="spotify-link" href="${url}" target="_blank" rel="noopener noreferrer" title="Abrir en Spotify">${etiqueta}</a>` : etiqueta;
 }
 
+function botonFicha(tipo, id, nombre, clase = '') {
+  if (!urlSpotify(tipo, id)) return '';
+  return `<button type="button" class="ex-open ${clase}" data-ex="${tipo}" data-key="${id}"
+    aria-label="Ver ficha de ${escaparHTML(nombre)}">Ver ficha <span aria-hidden="true">↗</span></button>`;
+}
+
 function renderTop3(items, titulo, subtitulo, esAvatar, mostrarVerTodo) {
   if (!items.length) {
     el.top3Section.innerHTML = '';
@@ -617,6 +623,7 @@ function renderTop3(items, titulo, subtitulo, esAvatar, mostrarVerTodo) {
           <div class="top3-name">${enlaceSpotify(mostrarVerTodo ? 'canciones' : state.tipo, item.spotify_id, item.nombre)}</div>
           ${item.subtitulo ? `<div class="top3-artist">${escaparHTML(item.subtitulo)}</div>` : ''}
           <div class="top3-plays">${Number(item.veces_escuchada) || 0}× plays</div>
+          ${botonFicha(mostrarVerTodo ? 'canciones' : state.tipo, item.spotify_id, item.nombre, 'ex-podium')}
         </div>`;
     })
     .join('');
@@ -906,6 +913,8 @@ el.chartList.addEventListener('click', async (e) => {
   detalle.className = 'chart-detail';
   detalle.innerHTML = '<div class="mini-chart-loading">Loading trend…</div>';
   fila.after(detalle);
+  detalle.insertAdjacentHTML('afterbegin', botonFicha(state.tipo, fila.dataset.spotifyId, fila.querySelector('.track-name').textContent));
+  const grafico = detalle.querySelector('.mini-chart-loading');
 
   try {
     const params = parametrosRango(new URLSearchParams({ tipo: state.tipo, id: idItem, scope: state.scope }));
@@ -914,14 +923,14 @@ el.chartList.addEventListener('click', async (e) => {
     }
     const resp = await fetch(`/api/historial-item?${params.toString()}`);
     const dias = await resp.json();
-    detalle.innerHTML = `
+    grafico.outerHTML = `
       <div class="mini-chart-wrap">
         <span class="mini-chart-label">Últimos días del periodo</span>
         ${construirMiniGrafico(dias)}
         ${fila.dataset.spotifyId ? enlaceSpotify(state.tipo, fila.dataset.spotifyId, 'Abrir en Spotify') : ''}
       </div>`;
   } catch (err) {
-    detalle.innerHTML = '<div class="mini-chart-loading">Could not load trend.</div>';
+    grafico.textContent = 'No se pudo cargar la tendencia.';
     console.error('Error consultando historial-item:', err);
   }
 });
@@ -1141,7 +1150,7 @@ async function cargarPerfil() {
 
 function renderListaPersonal(elemento, filas, tipo = 'canciones') {
   const avatar = tipo === 'artistas';
-  elemento.innerHTML = filas.length ? filas.slice(0, 5).map((fila, indice) => `<div class="profile-top-row"><span class="profile-rank mono">${String(indice + 1).padStart(2, '0')}</span><img class="${avatar ? 'avatar' : ''}" src="${imagenSegura(fila.portada)}" alt="" loading="lazy"><div><b>${enlaceSpotify(tipo, fila.spotify_id, fila.nombre)}</b>${fila.subtitulo ? `<span>${escaparHTML(fila.subtitulo)}</span>` : ''}</div><small>${Number(fila.veces_escuchada) || 0} plays</small></div>`).join('') : '<p class="activity-empty">Todavía no hay suficiente historial.</p>';
+  elemento.innerHTML = filas.length ? filas.slice(0, 5).map((fila, indice) => `<div class="profile-top-row"><span class="profile-rank mono">${String(indice + 1).padStart(2, '0')}</span><img class="${avatar ? 'avatar' : ''}" src="${imagenSegura(fila.portada)}" alt="" loading="lazy"><div><b>${enlaceSpotify(tipo, fila.spotify_id, fila.nombre)}</b>${fila.subtitulo ? `<span>${escaparHTML(fila.subtitulo)}</span>` : ''}</div><small>${Number(fila.veces_escuchada) || 0} plays</small>${botonFicha(tipo, fila.spotify_id, fila.nombre, 'ex-profile')}</div>`).join('') : '<p class="activity-empty">Todavía no hay suficiente historial.</p>';
 }
 
 function etiquetaCambioPersonal(item) {

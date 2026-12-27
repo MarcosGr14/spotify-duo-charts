@@ -84,3 +84,13 @@ En **Perfil → Sincronización y privacidad** se muestra el último intento y e
 La web y la API de consulta tienen acceso público en la configuración actual. Consulta [Privacidad y permisos](public/privacidad.html) para conocer los datos guardados, los proveedores y el procedimiento de desconexión. El enlace a [Aplicaciones de Spotify](https://www.spotify.com/account/apps/) permite gestionar los permisos de la cuenta iniciada en Spotify. La revocación externa requiere gestionar por separado los datos conservados en Duo Charts. Esta versión no implementa borrado automático.
 
 La canción en vivo y los nombres del podio enlazan a Spotify cuando existe un identificador válido. En las demás filas del ranking, expande el detalle para abrir el enlace.
+
+## Explorar el catálogo
+
+Pulsa **Ver ficha** en el podio o abre la tendencia de una fila del ranking para encontrar el botón. En Perfil, usa la flecha junto a cada favorito. El título enlazado sigue abriendo Spotify.
+
+- **Artista** muestra canciones y álbumes registrados, incluidas colaboraciones.
+- **Canción** reúne duración, créditos y álbum de origen cuando están disponibles.
+- **Álbum** muestra los artistas acreditados y las canciones registradas en orden alfabético. Puede faltar parte del disco.
+
+Las fichas consultan el catálogo conjunto sin filtrar por cuenta o periodo. No solicitan permisos adicionales. El año corresponde al lanzamiento del álbum. Usa la flecha para volver a la ficha anterior o cierra con × o Escape para recuperar el ranking.

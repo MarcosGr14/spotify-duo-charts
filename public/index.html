@@ -18,6 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css" />
+<link rel="stylesheet" href="/explore.css" />
 </head>
 <body>
 
@@ -355,7 +356,16 @@
     </div>
   </dialog>
   <script src="/spotifyStatus.js"></script>
+  <dialog id="explore" aria-label="Explorar catálogo">
+    <header class="ex-bar">
+      <button type="button" id="ex-back" aria-label="Ficha anterior" hidden>←</button>
+      <span>DUO CHARTS <span>/</span> Explorar</span>
+      <button type="button" id="ex-close" aria-label="Cerrar ficha" autofocus>×</button>
+    </header>
+    <div id="ex-content"></div>
+  </dialog>
   <script src="/app.js"></script>
+  <script src="/explore.js"></script>
   <script src="/rewind-export.js"></script>
   <script src="/rewind.js"></script>
 </body>
