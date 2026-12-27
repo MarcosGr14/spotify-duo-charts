@@ -69,9 +69,91 @@
   }
 
   const fechaLarga = new Intl.DateTimeFormat('es-PA', { dateStyle:'long', timeZone:'UTC' });
-  function diario() {
+  const coloresEra = { coral:'Coral', lila:'Lila', mar:'Azul', menta:'Menta', ambar:'Ámbar' };
+
+  async function misEras() {
     cuerpo.innerHTML = `<div class="duo-user"><button id="diario-volver">← Bandeja</button><button id="duo-logout">Cerrar sesión</button></div>
-      <h3 class="diario-titulo">Máquina del tiempo</h3>
+      <h3 class="diario-titulo">Mis eras musicales</h3>
+      <p>Agrupa tus recuerdos en etapas que solo tú puedes ver.</p>
+      <div id="eras-lista" aria-live="polite">Cargando…</div>`;
+    dialogo.scrollTop = 0;
+    estado.textContent = '';
+    const lista = cuerpo.querySelector('#eras-lista');
+    try {
+      const eras = await api('eras');
+      if (!lista.isConnected) return;
+      lista.innerHTML = `<button class="duo-primary" id="era-crear">＋ Crear era</button>` +
+        eras.map((era,i) => `<button class="era-tarjeta" data-color-era="${html(era.color)}" data-era="${i}">
+          <span>${html(era.titulo)}</span><span aria-hidden="true">→</span></button>`).join('');
+      lista.onclick = e => {
+        if (e.target.id==='era-crear') return diario({}, true);
+        const tarjeta = e.target.closest('[data-era]');
+        if (tarjeta) diario(eras[tarjeta.dataset.era]);
+      };
+    } catch (err) {
+      if (!lista.isConnected) return;
+      if (err.message==='401') return fallo(err);
+      lista.innerHTML = '<button id="eras-abrir">Reintentar</button>';
+    }
+  }
+
+  function editorEra(era, seleccion) {
+    const editor = cuerpo.querySelector('#era-editor');
+    editor.innerHTML = `<label>Nombre de la era
+        <input id="era-titulo" type="text" maxlength="60" required placeholder="Nuestro verano" value="${html(era.titulo || '')}">
+      </label>
+      <fieldset><legend>Color</legend>${Object.entries(coloresEra).map(([clave,nombre]) =>
+        `<label data-color-era="${clave}"><input type="radio" name="color-era" value="${clave}"
+          ${clave===(era.color || 'coral') ? 'checked' : ''}><span>${nombre}</span></label>`).join('')}</fieldset>
+      <button class="duo-primary" id="era-guardar"></button>
+      <small role="status">Elige de 1 a 100 recuerdos. Los filtros conservan tu selección.</small>`;
+    const titulo = editor.querySelector('#era-titulo');
+    const guardar = editor.querySelector('#era-guardar');
+    const aviso = editor.querySelector('small');
+    const actualizar = () => {
+      guardar.textContent = `Guardar era · ${seleccion.size} de 100`;
+      guardar.disabled = !seleccion.size || !titulo.value.trim();
+    };
+    titulo.oninput = actualizar;
+    actualizar();
+    cuerpo.querySelector('#diario-lista').onchange = e => {
+      const casilla = e.target;
+      if (!casilla.matches('[data-recuerdo]')) return;
+      const id = Number(casilla.dataset.recuerdo);
+      if (casilla.checked && seleccion.size>=100) {
+        aviso.textContent = 'Ya elegiste 100 recuerdos. Desmarca uno para añadir otro.';
+        casilla.checked = false;
+        return;
+      }
+      if (casilla.checked) seleccion.add(id);
+      else seleccion.delete(id);
+      actualizar();
+    };
+    guardar.onclick = async () => {
+      guardar.disabled = true;
+      try {
+        await api('eras', { id:era.id, version:era.version, titulo:titulo.value.trim(),
+          color:editor.querySelector(':checked').value, recuerdos:[...seleccion] });
+        if (editor.isConnected) await misEras();
+      } catch (err) {
+        if (!editor.isConnected) return;
+        if (err.message==='401') return fallo(err);
+        aviso.textContent = err.message==='409' ? 'La era cambió. Vuelve a abrirla antes de editar.' :
+          'No se pudo guardar. Comprueba la selección y vuelve a intentarlo.';
+        actualizar();
+      }
+    };
+  }
+
+  function diario(era=null, editar=false) {
+    const seleccion = new Set(editar ? era.recuerdos : []);
+    const titulo = editar ? (era.id ? 'Editar era' : 'Nueva era') : era?.titulo || 'Máquina del tiempo';
+    cuerpo.innerHTML = `<div class="duo-user"><button id="${era?'eras-abrir':'diario-volver'}">← ${era?'Mis eras':'Bandeja'}</button><button id="duo-logout">Cerrar sesión</button></div>
+      <div class="duo-user" data-color-era="${html(era?.color || '')}">
+        <h3 class="diario-titulo">${html(titulo)}</h3>
+        ${era && !editar ? '<button id="era-editar">Editar</button>' : ''}
+      </div>
+      ${editar ? '<div id="era-editor"></div>' : ''}
       <div class="diario-vistas" role="group" aria-label="Recuerdos">
         <button data-vista="todos" aria-pressed="true">Todos</button>
         <button data-vista="compartidos" aria-pressed="false">Compartidos</button>
@@ -97,10 +179,15 @@
     const pie = cuerpo.querySelector('#diario-pie');
     let vista = 'todos', recuerdos = [], siguiente, indice = 0, individual = false, solicitud = 0;
 
+    if (editar) editorEra(era, seleccion);
+    else if (era) cuerpo.querySelector('#era-editar').onclick = () => diario(era, true);
+
     function pagina(e) {
       const autor = !e.compartido ? 'Solo tú' : e.propio ? 'Lo compartiste' : 'Compartido contigo';
       const fecha = fechaLarga.format(new Date(e.fecha+'T12:00:00Z'));
       return `<article class="diario-carta">
+        ${editar ? `<label class="era-incluir"><input type="checkbox" data-recuerdo="${e.id}"
+          ${seleccion.has(e.id) ? 'checked' : ''}> Incluir en esta era</label>` : ''}
         <time datetime="${html(e.fecha)}">${html(fecha)}</time>
         <small>${autor}</small>
         <p>${html(e.texto)}</p>
@@ -127,6 +214,7 @@
     async function consultar(ampliar=false) {
       const turno = ++solicitud;
       const params = new URLSearchParams({vista});
+      if (era && !editar) params.set('era',era.id);
       if (!ampliar) {
         recuerdos = [];
         indice = 0;
@@ -186,6 +274,7 @@
     const visibles = entradas.filter(e => !filtro || e.tipo===filtro);
     cuerpo.innerHTML = `<div class="duo-user"><b>${html(nombre)}</b><button id="duo-logout">Cerrar sesión</button></div>
       <button id="diario-abrir">Máquina del tiempo <span aria-hidden="true">→</span></button>
+      <button id="eras-abrir">Mis eras musicales <span aria-hidden="true">→</span></button>
       <label>Mostrar<select id="duo-filter"><option value="">Todo</option>
       ${Object.entries(etiquetas).map(([k,v])=>`<option value="${k}" ${k===filtro?'selected':''}>${v}</option>`).join('')}</select></label>
       ${visibles.map(tarjeta).join('') || '<p>Abre una ficha y pulsa «Guardar o enviar» para empezar.</p>'}
@@ -241,6 +330,7 @@
         else sessionStorage.removeItem('duo-destino');
       } catch { /* La sesión sigue funcionando sin almacenamiento. */ }
     }
+    if (b.closest('#eras-abrir')) return misEras();
     if (b.id==='diario-abrir') return diario();
     if (b.id==='diario-volver') {
       bandeja();

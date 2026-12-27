@@ -45,11 +45,55 @@ function fechaValida(fecha) {
     Number.isFinite(Date.parse(fecha)) && new Date(fecha).toISOString().slice(0,10) === fecha;
 }
 
-// La selección y el orden dependen únicamente de las fechas escritas en Dúo.
+const enteroPositivo = n => Number.isInteger(n) && n > 0 && n <= 2147483647;
+
+router.get('/eras', async (req,res) => {
+  const { rows } = await db.query(`
+    SELECT id,titulo,color,version,recuerdos FROM app_private.duo_eras
+    WHERE autor=$1 ORDER BY id DESC`, [req.cuenta.id]);
+  res.json(rows);
+});
+
+router.post('/eras', async (req,res) => {
+  const { id, version, titulo, color, recuerdos } = req.body || {};
+  const editar = id !== undefined;
+  if ((editar && (!enteroPositivo(id) || !enteroPositivo(version))) ||
+      typeof titulo !== 'string' || !titulo.trim() || titulo.length > 60 ||
+      !['coral','lila','mar','menta','ambar'].includes(color) ||
+      !Array.isArray(recuerdos) || !recuerdos.length || recuerdos.length > 100 ||
+      !recuerdos.every(enteroPositivo) || new Set(recuerdos).size !== recuerdos.length) {
+    return res.sendStatus(400);
+  }
+
+  // Validación y escritura en una sola sentencia. Nunca modifica los recuerdos.
+  const operacion = editar
+    ? `UPDATE app_private.duo_eras SET titulo=$2,color=$3,recuerdos=$4,version=version+1
+       WHERE autor=$1 AND id=$5 AND version=$6 AND (SELECT ok FROM acceso)`
+    : `INSERT INTO app_private.duo_eras(autor,titulo,color,recuerdos)
+       SELECT $1,$2,$3,$4 WHERE (SELECT ok FROM acceso)`;
+  const { rows: [resultado] } = await db.query(`
+    WITH acceso AS (
+      SELECT count(*)=cardinality($4::int[]) AS ok FROM app_private.duo_entries
+      WHERE id=ANY($4) AND tipo='recuerdo' AND (autor=$1 OR destino=$1)
+    ), escritura AS (${operacion} RETURNING id)
+    SELECT ok, EXISTS (SELECT 1 FROM escritura) AS guardado FROM acceso`,
+    [req.cuenta.id,titulo.trim(),color,recuerdos,...(editar ? [id,version] : [])]);
+  if (!resultado.ok) return res.sendStatus(400);
+  if (!resultado.guardado) return res.sendStatus(409);
+  res.sendStatus(editar ? 204 : 201);
+});
+
+// El orden depende de las fechas escritas en Dúo.
 // El catálogo aporta el título del enlace después de filtrar por destinatario.
 router.get('/recuerdos', async (req,res) => {
-  const { desde=null, hasta=null, antes=null, vista='todos' } = req.query;
+  const { desde=null, hasta=null, antes=null, era, vista='todos' } = req.query;
   const cursor = typeof antes === 'string' && /^(\d{4}-\d\d-\d\d):([1-9]\d{0,9})$/.exec(antes);
+  if (era !== undefined && (typeof era !== 'string' || !/^\d{1,10}$/.test(era) || !enteroPositivo(Number(era)))) {
+    return res.sendStatus(400);
+  }
+  // Sin era la consulta original no necesita acceder a la tabla nueva.
+  const filtroEra = era === undefined ? '' :
+    'AND e.id IN (SELECT unnest(recuerdos) FROM app_private.duo_eras WHERE autor=$1 AND id=$8)';
   if (![desde,hasta].every(f => f === null || fechaValida(f)) ||
       (desde && hasta && desde > hasta) ||
       !['todos','compartidos','hoy'].includes(vista) ||
@@ -63,6 +107,7 @@ router.get('/recuerdos', async (req,res) => {
         e.destino IS NOT NULL AS compartido
       FROM app_private.duo_entries e CROSS JOIN calendario
       WHERE e.tipo='recuerdo' AND (e.autor=$1 OR e.destino=$1)
+        ${filtroEra}
         AND ($2::date IS NULL OR e.fecha >= $2)
         AND ($3::date IS NULL OR e.fecha <= $3)
         AND ($4::text <> 'compartidos' OR e.destino IS NOT NULL)
@@ -77,7 +122,7 @@ router.get('/recuerdos', async (req,res) => {
     LEFT JOIN artistas a ON s.categoria='artistas' AND a.spotify_artist_id=s.spotify_id
     LEFT JOIN albumes l ON s.categoria='albumes' AND l.spotify_album_id=s.spotify_id
     ORDER BY s.fecha DESC,s.id DESC`, [
-    req.cuenta.id, desde, hasta, vista, cursor?.[1] ?? null, cursor?.[2] ?? null, ZONA_HORARIA
+    req.cuenta.id, desde, hasta, vista, cursor?.[1] ?? null, cursor?.[2] ?? null, ZONA_HORARIA, ...(era === undefined ? [] : [era])
   ]);
   const entradas = rows.slice(0,40);
   const ultimo = entradas.at(-1);

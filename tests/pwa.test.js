@@ -81,6 +81,14 @@ test('SW: no intercepta API, OAuth, otros orígenes, POST ni archivos sin hash',
   }
   expect(h.fetch).not.toHaveBeenCalled(); expect(h.cache.put).not.toHaveBeenCalled();
 });
+test('SW: la navegación a Dúo y la reconexión pasan directamente al navegador',async()=>{
+  const h=workerHarness();
+  for (const ruta of ['/login/duo?intent=together','/login/cuenta','/callback?state=abc']) {
+    const request={url:'https://duo.test'+ruta,method:'GET',mode:'navigate'};
+    expect(await h.send('fetch',{request})).toBeUndefined();
+  }
+  expect(h.fetch).not.toHaveBeenCalled();
+});
 test('SW: navegación de red sin cachear; pérdida de conexión muestra solo fallback público y recupera la red',async()=>{
   const h=workerHarness();await h.send('install');
   const req={url:'https://duo.test/',method:'GET',mode:'navigate',headers:new Headers()};

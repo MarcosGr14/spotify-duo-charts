@@ -117,3 +117,11 @@ La aplicación guarda el resumen criptográfico de cada sesión. Los registros p
 En **Dúo → Máquina del tiempo** puedes leer tus recuerdos privados y los que compartieron contigo. Elige **Compartidos** para consultar solo los que ambas personas pueden ver. Filtra por fechas, ambos extremos incluidos, o usa **Tal día como hoy** para volver al mismo día y mes de años anteriores en la zona horaria configurada. El 29 de febrero solo coincide con otro 29 de febrero.
 
 **Leer uno a uno** abre un recorrido manual. Los recuerdos siguen la fecha que ingresaste, aunque los hayas escrito después. Los filtros abarcan todos los recuerdos accesibles, con páginas de 40. No se añaden permisos, tablas, métricas ni consultas a la API de Spotify. Consulta la [revisión de la fase 5](docs/phase-5.md) antes de ampliar el análisis musical.
+
+## Mis eras musicales
+
+En **Dúo → Mis eras musicales → Crear era**, escribe un título, elige un color y marca de 1 a 100 recuerdos. Puedes filtrar por fechas sin perder la selección y usar un mismo recuerdo en distintas eras. La colección es privada incluso cuando incluye recuerdos compartidos. Editar su nombre, color o selección no modifica los recuerdos originales.
+
+La lista solo se consulta al entrar en Mis eras o después de guardar. La lectura reutiliza la Máquina del tiempo y su paginación. No hay trabajos programados, nuevas llamadas a Spotify ni cargas de imágenes para las eras.
+
+Para publicar, aplicar [db/eras.sql](db/eras.sql) después de [db/together.sql](db/together.sql) con el propietario de la aplicación, tras comprobar destino y respaldo. Después, aplicar [db/updates/duo-access.sql](db/updates/duo-access.sql) para habilitar al rol de Railway `duo_runtime` en sesiones, entradas y eras. RLS permanece activo y el servidor comprueba la identidad y la autoría en cada solicitud. No se ejecuta en el arranque. Para revertir el código, conservar la tabla.

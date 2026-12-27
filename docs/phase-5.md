@@ -5,7 +5,7 @@ Revisión del 27 de diciembre de 2026. Spotify ha anunciado el [7 de enero de 20
 | Propuesta | Decisión | Motivo |
 | --- | --- | --- |
 | Máquina del tiempo y aniversarios | Implementados en la rama de desarrollo | Selección por fecha escrita por la persona y visibilidad del recuerdo. No se deducen gustos. |
-| Eras personales | Candidata para otra entrega | Permitir que una persona nombre una etapa y seleccione recuerdos explícitamente. No inferir etapas a partir de reproducciones. |
+| Eras personales | Implementadas en desarrollo | Cada cuenta elige nombre, color y recuerdos. No se infieren etapas del historial. |
 | Rewind de recuerdos | Recorrido manual implementado | Una carta por vez en la aplicación. Sin reproducción, audio, vídeo ni exportación. |
 | Music Match 2.0, influencia, récords y evolución semanal | En pausa | Requieren derivar métricas o perfiles del historial. Revisar la [política de Spotify, apartado III.13](https://developer.spotify.com/policy). |
 | Juegos y nuevas transferencias | En pausa | Revisar las restricciones específicas de los apartados III.2 y III.9 antes de plantear integraciones. |

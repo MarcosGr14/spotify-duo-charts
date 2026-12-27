@@ -24,6 +24,9 @@ const duo = require('../src/together');
     const sql = fs.readFileSync(require.resolve('../db/together.sql'),'utf8').replace('BEGIN;','').replace('COMMIT;','');
     await pool.query(sql);
     await pool.query(sql);
+    const eras = fs.readFileSync(require.resolve('../db/eras.sql'),'utf8').replace('BEGIN;','').replace('COMMIT;','');
+    await pool.query(eras);
+    await pool.query(eras);
     await pool.query(`INSERT INTO canciones(spotify_track_id,nombre) VALUES(repeat('a',22),'Uno');
       INSERT INTO usuarios_spotify(spotify_user_id,nombre_display,access_token,refresh_token,token_expira_en)
       VALUES ('1','A','x','x',now()),('2','B','x','x',now())`);
@@ -105,6 +108,42 @@ const duo = require('../src/together');
   test.each(['desde=2025-02-29','desde=2024-01-01&hasta=2023-01-01','vista=ajenos','antes=mal','hasta=a&hasta=b'])('rechaza %s',async query=>{
     expect((await recuerdos(0,query)).status).toBe(400);
   });
+  test('eras privadas, edición sin borrar originales y control de versiones', async () => {
+    const guardar = async (i, body) => pedir(i,body,'eras');
+    const listaEras = async i => (await pedir(i,undefined,'eras')).json();
+    const insertar = async (texto,autor,destino=null,tipo='recuerdo') => {
+      const { rows } = await pool.query(`INSERT INTO app_private.duo_entries(autor,destino,tipo,categoria,spotify_id,texto)
+        VALUES ($1,$2,$3,'canciones',repeat('a',22),$4) RETURNING id`,[autor,destino,tipo,texto]);
+      return rows[0].id;
+    };
+    const uno = await insertar('Uno',1);
+    const otro = await insertar('Dos',2,1);
+    const privado = await insertar('Secreto',2);
+    const mensaje = await insertar('Mensaje',2,1,'mensaje');
+    const datos = {titulo:'Verano',color:'mar',recuerdos:[uno,otro]};
+    expect((await guardar(2,datos)).status).toBe(401);
+    for (const recuerdos of [[],[uno,uno],[privado],[mensaje],[uno,privado],['1'],Array(101).fill(uno)]) {
+      expect((await guardar(0,{...datos,recuerdos})).status).toBe(400);
+    }
+    expect((await guardar(0,{...datos,color:'url()'})).status).toBe(400);
+    expect((await guardar(0,{...datos,titulo:'  '})).status).toBe(400);
+    expect((await guardar(0,{...datos,autor:2})).status).toBe(201);
+    const [era] = await listaEras(0);
+    expect(era).toMatchObject(datos);
+    expect(await listaEras(1)).toEqual([]);
+    const ruta='era='+era.id;
+    expect((await (await recuerdos(1,ruta)).json()).entradas).toEqual([]);
+    expect((await (await recuerdos(0,ruta)).json()).entradas.map(e=>e.texto)).toEqual(['Dos','Uno']);
+    expect((await guardar(1,{...era,recuerdos:[otro]})).status).toBe(409);
+    await pool.query('UPDATE app_private.duo_entries SET destino=NULL WHERE id=$1',[otro]);
+    expect((await (await recuerdos(0,ruta)).json()).entradas.map(e=>e.texto)).toEqual(['Uno']);
+    const cambio = {...era,titulo:'Invierno',recuerdos:[uno]};
+    expect((await guardar(0,cambio)).status).toBe(204);
+    expect((await guardar(0,cambio)).status).toBe(409);
+    expect((await listaEras(0))[0].titulo).toBe('Invierno');
+    expect((await pool.query('SELECT texto FROM app_private.duo_entries WHERE id=$1',[otro])).rows[0].texto).toBe('Dos');
+    expect((await recuerdos(0,'era=abc')).status).toBe(400);
+  });
   test("una sesión caducada deja de dar acceso",async()=>{
     await pool.query("UPDATE app_private.duo_sessions SET expires_at=now() WHERE usuario=1");
     expect((await pedir(0)).status).toBe(401);
@@ -114,5 +153,24 @@ const duo = require('../src/together');
     expect((await pedir(0,{},'salir')).status).toBe(204);
     expect((await pedir(0)).status).toBe(401);
     expect((await pedir(1)).status).toBe(200);
+  });
+  test('el servidor puede abrir sesiones con RLS sin poder borrar recuerdos ni eras',async()=>{
+    await pool.query('CREATE ROLE duo_runtime_test NOLOGIN NOBYPASSRLS; GRANT USAGE ON SCHEMA app_private TO duo_runtime_test');
+    const permisos = fs.readFileSync(require.resolve('../db/updates/duo-access.sql'),'utf8')
+      .replace('BEGIN;','').replace('COMMIT;','').replaceAll('duo_runtime','duo_runtime_test');
+    await pool.query(permisos);
+    await pool.query(permisos);
+    await pool.query('SET LOCAL ROLE duo_runtime_test');
+    try {
+      const res = {cookie:jest.fn(),redirect:jest.fn()};
+      await duo.iniciar(res,1);
+      expect(res.redirect).toHaveBeenCalledWith('/#duo');
+      const digest = createHash('sha256').update(res.cookie.mock.calls[0][1]).digest('hex');
+      expect((await pool.query('SELECT usuario FROM app_private.duo_sessions WHERE digest=$1',[digest])).rows).toEqual([{usuario:1}]);
+      for (const tabla of ['app_private.duo_entries','app_private.duo_eras']) {
+        const {rows} = await pool.query("SELECT has_table_privilege($1,'DELETE') AS borrar, has_column_privilege($1,'autor','UPDATE') AS reasignar",[tabla]);
+        expect(rows[0]).toEqual({borrar:false,reasignar:false});
+      }
+    } finally { await pool.query('RESET ROLE'); }
   });
 });

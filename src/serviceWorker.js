@@ -29,6 +29,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   // Login, OAuth, health y API nunca se interceptan, ni siquiera como navegación.
+  if (url.pathname.startsWith('/login/') && req.mode === 'navigate') return;
   if (url.pathname === '/api' || url.pathname.startsWith('/api/') || ['/login', '/callback', '/health'].includes(url.pathname)) return;
   if (req.mode === 'navigate') {
     event.respondWith(fetch(req).catch(async () => (await caches.open(CACHE)).match(OFFLINE)));
