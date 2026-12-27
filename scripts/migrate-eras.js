@@ -40,16 +40,27 @@ async function apply(client) {
       AND has_column_privilege('duo_runtime','app_private.duo_entries','texto','INSERT')
       AND NOT has_column_privilege('duo_runtime','app_private.duo_entries','autor','UPDATE')
       AND NOT has_column_privilege('duo_runtime','app_private.duo_eras','autor','UPDATE') AS ok,
-      pg_has_role(current_user,'duo_runtime','MEMBER') AS can_test
+      pg_has_role(current_user,'duo_runtime','SET') AS can_test
       FROM pg_roles WHERE rolname='duo_runtime'`);
     if(!access.rows[0]?.ok) throw Error();
     console.log('Restricted grants checked');
+    const cols = { duo_sessions:['digest','usuario'],duo_entries:['autor','destino','tipo','categoria','spotify_id','texto','fecha','puntos'], duo_eras:['autor','titulo','color','recuerdos'] };
+    for(const [table,columns] of Object.entries(cols)){
+      const {rows}=await client.query("SELECT bool_and(has_column_privilege('duo_runtime',$1,c,'INSERT')) AS ok FROM unnest($2::text[]) c",['app_private.'+table,columns]);
+      if(!rows[0].ok) throw Error();
+    }
     if(access.rows[0].can_test){
+      console.log('Check 0');
       await client.query('SET LOCAL ROLE duo_runtime');
+      console.log('Check 1');
       await client.query('SELECT digest,usuario,expires_at FROM app_private.duo_sessions LIMIT 0');
+      console.log('Check 2');
       await client.query('SELECT * FROM app_private.duo_entries,app_private.duo_eras LIMIT 0');
+      console.log('Check 3');
       await client.query('EXPLAIN INSERT INTO app_private.duo_sessions(digest,usuario) VALUES ($1,1)', ['test']);
+      console.log('Check 4');
       await client.query('EXPLAIN DELETE FROM app_private.duo_sessions WHERE expires_at <= now()');
+      console.log('Check 5');
       await client.query('RESET ROLE');
       console.log('Server role plans verified');
     }
