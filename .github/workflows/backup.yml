@@ -1,29 +1,56 @@
-name: Apply Duo eras table after backup
-on: workflow_dispatch
+name: Encrypted database backup
+on:
+  schedule:
+    - cron: '15 8 * * *'
+  workflow_dispatch:
 permissions:
   contents: read
-  actions: read
-concurrency: database-backup
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
 jobs:
-  migrate:
-    if: github.ref == 'refs/heads/ops/duo-eras-fce1ddc'
+  backup:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated-restore-only
+          POSTGRES_DB: duo_restore_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check verified recovery point
-        env:
-          GH_TOKEN: ${{ github.token }}
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: PostgreSQL 17 clients
         run: |
-          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/52070835577 --jq .conclusion)" = success
-          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/52070835577/artifacts --jq '[.artifacts[]|select(.expired==false and .size_in_bytes>0)]|length')" -gt 0
-      - run: npm ci --ignore-scripts --omit=dev
-      - name: Verify private Duo permissions
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl -fsS https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc > /dev/null
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client-17
+          echo '/usr/lib/postgresql/17/bin' >> "$GITHUB_PATH"
+      - name: Create encrypted backup and verify isolated restore
         env:
           BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
-        run: node scripts/migrate-eras.js
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          RESTORE_TEST_DATABASE_URL: postgresql://postgres:isolated-restore-only@127.0.0.1:5432/duo_restore_test?sslmode=disable
+        run: |
+          node scripts/backup.js
+          node scripts/backup.js verify "$(find backups -name '*.duobak' -print -quit)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-database-${{ github.run_id }}
+          path: backups/*.duobak
+          retention-days: 30
+          if-no-files-found: error
