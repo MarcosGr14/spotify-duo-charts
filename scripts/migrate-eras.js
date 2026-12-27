@@ -3,7 +3,7 @@ const { pgConnection } = require('../src/pgConnection');
 const fs = require('node:fs');
 const { createHash } = require('node:crypto');
 async function apply(client) {
-  const sql = fs.readFileSync('db/eras.sql','utf8');
+  const sql = fs.readFileSync('db/updates/duo-access.sql','utf8');
   if (!sql.trim().endsWith('COMMIT;')) throw Error();
   const counts = async () => (await client.query(`SELECT
     (SELECT count(*) FROM public.usuarios_spotify) AS cuentas,
@@ -22,13 +22,37 @@ async function apply(client) {
     const checks = await client.query(`SELECT relrowsecurity AS rls,
        NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('anon','authenticated')
         AND has_table_privilege(rolname,c.oid,'SELECT,INSERT,UPDATE,DELETE')) AS private,
-       NOT EXISTS (SELECT 1 FROM pg_policy WHERE polrelid=c.oid) AS clean,
+       (SELECT count(*)=1 AND bool_and(polroles=ARRAY['duo_runtime'::regrole::oid] AND polcmd='*'
+         AND pg_get_expr(polqual,polrelid)='true' AND pg_get_expr(polwithcheck,polrelid)='true')
+         FROM pg_policy WHERE polrelid=c.oid) AS scoped,
+       has_table_privilege('duo_runtime',c.oid,'SELECT') AS readable,
+       (has_table_privilege('duo_runtime',c.oid,'DELETE')=(c.relname='duo_sessions')) AS limited,
+       NOT has_table_privilege('duo_runtime',c.oid,'TRUNCATE') AS safe,
        pg_get_userbyid(relowner)=current_user AS owned
        FROM pg_class c WHERE oid IN ('app_private.duo_sessions'::regclass,'app_private.duo_entries'::regclass,'app_private.duo_eras'::regclass)`);
     if (checks.rowCount!==3 || !checks.rows.every(row=>Object.values(row).every(Boolean))) throw Error();
-    await client.query('SELECT id,autor,titulo,color,recuerdos,version FROM app_private.duo_eras LIMIT 0');
-    await client.query('SELECT digest,usuario,expires_at FROM app_private.duo_sessions LIMIT 0');
-    await client.query('SELECT id,autor,destino,tipo,categoria,spotify_id,texto,fecha,puntos,escuchada,respuesta FROM app_private.duo_entries LIMIT 0');
+    const access = await client.query(`SELECT NOT rolbypassrls AND NOT rolsuper
+      AND has_schema_privilege('duo_runtime','app_private','USAGE')
+      AND NOT has_table_privilege('duo_runtime','public.reproducciones','DELETE')
+      AND has_column_privilege('duo_runtime','app_private.duo_sessions','digest','INSERT')
+      AND has_column_privilege('duo_runtime','app_private.duo_sessions','usuario','INSERT')
+      AND has_column_privilege('duo_runtime','app_private.duo_eras','titulo','UPDATE')
+      AND has_column_privilege('duo_runtime','app_private.duo_entries','texto','INSERT')
+      AND NOT has_column_privilege('duo_runtime','app_private.duo_entries','autor','UPDATE')
+      AND NOT has_column_privilege('duo_runtime','app_private.duo_eras','autor','UPDATE') AS ok,
+      pg_has_role(current_user,'duo_runtime','MEMBER') AS can_test
+      FROM pg_roles WHERE rolname='duo_runtime'`);
+    if(!access.rows[0]?.ok) throw Error();
+    console.log('Restricted grants checked');
+    if(access.rows[0].can_test){
+      await client.query('SET LOCAL ROLE duo_runtime');
+      await client.query('SELECT digest,usuario,expires_at FROM app_private.duo_sessions LIMIT 0');
+      await client.query('SELECT * FROM app_private.duo_entries,app_private.duo_eras LIMIT 0');
+      await client.query('EXPLAIN INSERT INTO app_private.duo_sessions(digest,usuario) VALUES ($1,1)', ['test']);
+      await client.query('EXPLAIN DELETE FROM app_private.duo_sessions WHERE expires_at <= now()');
+      await client.query('RESET ROLE');
+      console.log('Server role plans verified');
+    }
     if (JSON.stringify(before)!==JSON.stringify(await counts())) throw Error();
     await client.query('COMMIT');
     console.log('Committed. Checked RLS, ownership, access and unchanged history and catalog counts.');
