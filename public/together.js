@@ -68,9 +68,124 @@
     </article>`;
   }
 
+  const fechaLarga = new Intl.DateTimeFormat('es-PA', { dateStyle:'long', timeZone:'UTC' });
+  function diario() {
+    cuerpo.innerHTML = `<div class="duo-user"><button id="diario-volver">← Bandeja</button><button id="duo-logout">Cerrar sesión</button></div>
+      <h3 class="diario-titulo">Máquina del tiempo</h3>
+      <div class="diario-vistas" role="group" aria-label="Recuerdos">
+        <button data-vista="todos" aria-pressed="true">Todos</button>
+        <button data-vista="compartidos" aria-pressed="false">Compartidos</button>
+        <button data-vista="hoy" aria-pressed="false">Tal día como hoy</button>
+      </div>
+      <div id="diario-rango">
+        <label>Desde<input id="diario-desde" type="date" min="1000-01-01" max="9999-12-31"></label>
+        <label>Hasta<input id="diario-hasta" type="date" min="1000-01-01" max="9999-12-31"></label>
+      </div>
+      <div class="duo-user" id="diario-acciones">
+        <button id="diario-limpiar">Quitar fechas</button>
+        <button id="diario-modo" aria-pressed="false">Leer uno a uno</button>
+      </div>
+      <div id="diario-lista"></div><div id="diario-pie"></div>`;
+    dialogo.scrollTop = 0;
+    estado.textContent = '';
+    const rango = cuerpo.querySelector('#diario-rango');
+    const desde = rango.querySelector('#diario-desde');
+    const hasta = rango.querySelector('#diario-hasta');
+    const limpiar = cuerpo.querySelector('#diario-limpiar');
+    const modo = cuerpo.querySelector('#diario-modo');
+    const lista = cuerpo.querySelector('#diario-lista');
+    const pie = cuerpo.querySelector('#diario-pie');
+    let vista = 'todos', recuerdos = [], siguiente, indice = 0, individual = false, solicitud = 0;
+
+    function pagina(e) {
+      const autor = !e.compartido ? 'Solo tú' : e.propio ? 'Lo compartiste' : 'Compartido contigo';
+      const fecha = fechaLarga.format(new Date(e.fecha+'T12:00:00Z'));
+      return `<article class="diario-carta">
+        <time datetime="${html(e.fecha)}">${html(fecha)}</time>
+        <small>${autor}</small>
+        <p>${html(e.texto)}</p>
+        <span class="diario-musica">Spotify · ${enlaceSpotify(e.categoria,e.spotify_id,e.nombre || 'Abrir en Spotify')} ↗</span>
+      </article>`;
+    }
+
+    function pintar() {
+      modo.disabled = !recuerdos.length;
+      modo.textContent = individual ? 'Ver cronología' : 'Leer uno a uno';
+      modo.setAttribute('aria-pressed', String(individual));
+      if (!recuerdos.length) {
+        lista.textContent = vista==='hoy' ? 'Todavía no hay recuerdos de este día en años anteriores.' :
+          'No hay recuerdos en esta selección. Puedes crear uno desde una ficha con «Guardar o enviar».';
+        pie.replaceChildren();
+        return;
+      }
+      lista.innerHTML = individual ? pagina(recuerdos[indice]) : recuerdos.map(pagina).join('');
+      pie.innerHTML = individual ? `<button data-paso="-1" ${indice===0?'disabled':''}>← Más reciente</button>
+        <button data-paso="1" ${indice===recuerdos.length-1 && !siguiente?'disabled':''}>Más antiguo →</button>`
+        : siguiente ? '<button id="diario-mas">Cargar más recuerdos</button>' : '';
+    }
+
+    async function consultar(ampliar=false) {
+      const turno = ++solicitud;
+      const params = new URLSearchParams({vista});
+      if (!ampliar) {
+        recuerdos = [];
+        indice = 0;
+        siguiente = null;
+        lista.textContent = 'Buscando recuerdos…';
+      }
+      modo.disabled = true;
+      pie.replaceChildren();
+      if (vista!=='hoy') {
+        if (!desde.validity.valid || !hasta.validity.valid || (desde.value && hasta.value && desde.value>hasta.value)) {
+          lista.textContent = 'Revisa las fechas. El inicio debe ser anterior o igual al final.';
+          return;
+        }
+        if (desde.value) params.set('desde',desde.value);
+        if (hasta.value) params.set('hasta',hasta.value);
+      }
+      if (ampliar) params.set('antes',siguiente);
+      try {
+        const datos = await api('recuerdos?'+params);
+        if (turno!==solicitud || !lista.isConnected) return;
+        if (ampliar && individual && datos.entradas.length) indice++;
+        recuerdos.push(...datos.entradas);
+        siguiente = datos.siguiente;
+        pintar();
+      } catch (err) {
+        if (turno!==solicitud || !lista.isConnected || err.name==='AbortError') return;
+        if (err.message==='401') return fallo(err);
+        if (!ampliar) lista.textContent = 'No se pudieron leer los recuerdos.';
+        pie.innerHTML = '<button>Reintentar</button>';
+        pie.firstChild.onclick = () => consultar(ampliar);
+      }
+    }
+
+    rango.onchange = () => consultar();
+    limpiar.onclick = () => { desde.value = hasta.value = ''; consultar(); };
+    cuerpo.querySelector('.diario-vistas').onclick = e => {
+      if (!e.target.dataset.vista) return;
+      vista = e.target.dataset.vista;
+      for (const b of e.currentTarget.children) b.setAttribute('aria-pressed', String(b===e.target));
+      rango.hidden = limpiar.hidden = vista==='hoy';
+      consultar();
+    };
+    modo.onclick = () => { individual = !individual; indice = 0; pintar(); };
+    pie.onclick = e => {
+      if (e.target.id==='diario-mas') return consultar(true);
+      if (!e.target.dataset.paso) return;
+      const paso = Number(e.target.dataset.paso);
+      if (indice+paso===recuerdos.length) return consultar(true);
+      indice += paso;
+      pintar();
+      pie.querySelector(`[data-paso="${paso}"]:not(:disabled)`)?.focus({ preventScroll:true });
+    };
+    consultar();
+  }
+
   function bandeja() {
     const visibles = entradas.filter(e => !filtro || e.tipo===filtro);
     cuerpo.innerHTML = `<div class="duo-user"><b>${html(nombre)}</b><button id="duo-logout">Cerrar sesión</button></div>
+      <button id="diario-abrir">Máquina del tiempo <span aria-hidden="true">→</span></button>
       <label>Mostrar<select id="duo-filter"><option value="">Todo</option>
       ${Object.entries(etiquetas).map(([k,v])=>`<option value="${k}" ${k===filtro?'selected':''}>${v}</option>`).join('')}</select></label>
       ${visibles.map(tarjeta).join('') || '<p>Abre una ficha y pulsa «Guardar o enviar» para empezar.</p>'}
@@ -125,6 +240,12 @@
         if (objetivo) sessionStorage.setItem('duo-destino',JSON.stringify(objetivo));
         else sessionStorage.removeItem('duo-destino');
       } catch { /* La sesión sigue funcionando sin almacenamiento. */ }
+    }
+    if (b.id==='diario-abrir') return diario();
+    if (b.id==='diario-volver') {
+      bandeja();
+      cuerpo.querySelector('#diario-abrir').focus();
+      return;
     }
     if (b.dataset.kind) formulario(b.dataset.kind);
     if (!['duo-more','duo-logout'].includes(b.id)) return;

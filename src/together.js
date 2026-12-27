@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const express = require('express');
 const db = require('./db');
-const { SPOTIFY_REDIRECT_URI } = require('./config');
+const { SPOTIFY_REDIRECT_URI, ZONA_HORARIA } = require('./config');
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 const cookie = { httpOnly: true, secure: process.env.NODE_ENV === 'production' || SPOTIFY_REDIRECT_URI?.startsWith('https:'), sameSite: 'lax', path: '/api/duo' };
 const router = express.Router();
@@ -40,6 +40,50 @@ const catalogo = {
   albumes: 'SELECT spotify_album_id FROM albumes WHERE spotify_album_id=$1'
 };
 
+function fechaValida(fecha) {
+  return typeof fecha === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(fecha) &&
+    Number.isFinite(Date.parse(fecha)) && new Date(fecha).toISOString().slice(0,10) === fecha;
+}
+
+// La selección y el orden dependen únicamente de las fechas escritas en Dúo.
+// El catálogo aporta el título del enlace después de filtrar por destinatario.
+router.get('/recuerdos', async (req,res) => {
+  const { desde=null, hasta=null, antes=null, vista='todos' } = req.query;
+  const cursor = typeof antes === 'string' && /^(\d{4}-\d\d-\d\d):([1-9]\d{0,9})$/.exec(antes);
+  if (![desde,hasta].every(f => f === null || fechaValida(f)) ||
+      (desde && hasta && desde > hasta) ||
+      !['todos','compartidos','hoy'].includes(vista) ||
+      (antes !== null && (!cursor || !fechaValida(cursor[1]) || Number(cursor[2]) > 2147483647))) {
+    return res.sendStatus(400);
+  }
+  const { rows } = await db.query(`
+    WITH calendario AS (SELECT (now() AT TIME ZONE $7)::date AS hoy),
+    seleccion AS (
+      SELECT e.id,e.fecha,e.texto,e.categoria,e.spotify_id,e.autor=$1 AS propio,
+        e.destino IS NOT NULL AS compartido
+      FROM app_private.duo_entries e CROSS JOIN calendario
+      WHERE e.tipo='recuerdo' AND (e.autor=$1 OR e.destino=$1)
+        AND ($2::date IS NULL OR e.fecha >= $2)
+        AND ($3::date IS NULL OR e.fecha <= $3)
+        AND ($4::text <> 'compartidos' OR e.destino IS NOT NULL)
+        AND ($4 <> 'hoy' OR (e.fecha < hoy AND to_char(e.fecha,'MM-DD')=to_char(hoy,'MM-DD')))
+        AND ($5::date IS NULL OR (e.fecha,e.id) < ($5::date,$6::int))
+      ORDER BY e.fecha DESC,e.id DESC LIMIT 41
+    )
+    SELECT s.id,to_char(s.fecha,'YYYY-MM-DD') AS fecha,s.texto,s.categoria,s.spotify_id,
+      s.propio,s.compartido,COALESCE(c.nombre,a.nombre,l.nombre) AS nombre
+    FROM seleccion s
+    LEFT JOIN canciones c ON s.categoria='canciones' AND c.spotify_track_id=s.spotify_id
+    LEFT JOIN artistas a ON s.categoria='artistas' AND a.spotify_artist_id=s.spotify_id
+    LEFT JOIN albumes l ON s.categoria='albumes' AND l.spotify_album_id=s.spotify_id
+    ORDER BY s.fecha DESC,s.id DESC`, [
+    req.cuenta.id, desde, hasta, vista, cursor?.[1] ?? null, cursor?.[2] ?? null, ZONA_HORARIA
+  ]);
+  const entradas = rows.slice(0,40);
+  const ultimo = entradas.at(-1);
+  res.json({ entradas, siguiente: rows.length > 40 ? `${ultimo.fecha}:${ultimo.id}` : null });
+});
+
 router.get('/', async (req,res) => {
   const { antes } = req.query;
   if (antes !== undefined && (typeof antes !== 'string' || !/^\d{1,9}$/.test(antes))) return res.sendStatus(400);
@@ -66,8 +110,7 @@ router.post('/', async (req,res) => {
       typeof texto !== 'string' || texto.length>600 || (tipo==='recuerdo' && !texto.trim()) ||
       typeof compartir !== 'boolean' ||
       (tipo==='nota' ? !Number.isInteger(puntos) || puntos<1 || puntos>10 : puntos!==null) ||
-      (fecha!==null && (typeof fecha!=='string' || !/^[1-9]\d{3}-\d\d-\d\d$/.test(fecha) ||
-        !Number.isFinite(Date.parse(fecha)) || new Date(fecha).toISOString().slice(0,10)!==fecha))) return res.sendStatus(400);
+      (fecha !== null && !fechaValida(fecha))) return res.sendStatus(400);
   if (!(await db.query(catalogo[categoria],[id])).rowCount) return res.sendStatus(404);
   let destino = null;
   if (tipo==='mensaje' || (tipo==='recuerdo' && compartir)) {

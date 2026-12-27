@@ -34,3 +34,31 @@ body:has(#together[open]) { overflow: hidden; }
 }
 #together .duo-primary { display: block; width: 100%; text-align: center; margin: 16px 0; }
 #duo-status { min-height: 8px; }
+
+#together #diario-abrir {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; margin-top: 18px; border-radius: 14px; padding: 14px 16px;
+  background: color-mix(in srgb, var(--accent-fixed) 10%, var(--surface));
+  font-size: .96rem;
+}
+#diario-abrir span { font-size: 1.3rem; }
+#together .diario-titulo { margin: 20px 0 14px; font-size: 1.4rem; letter-spacing: -.04em; }
+.diario-vistas, #diario-pie { display: flex; gap: 6px; flex-wrap: wrap; }
+#together .diario-vistas button { flex: auto; font-size: .76rem; padding: 9px; }
+#diario-rango:not([hidden]) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+#diario-rango label { min-width: 0; margin-bottom: 0; }
+#together #diario-rango input { font-size: .87rem; padding: 9px 4px; min-height: 42px; }
+#diario-acciones { margin: 8px 0 18px; flex-wrap: wrap; }
+#together #diario-limpiar { border: 0; color: inherit; font-size: .76rem; padding-inline: 0; text-decoration: underline; }
+#together button:disabled { opacity: .55; cursor: default; }
+#diario-lista { font-size: .92rem; line-height: 1.55; margin-block: 16px; }
+#together .diario-carta { padding: 20px 0; }
+.diario-carta time { display: block; font-size: 1.12rem; font-weight: 800; }
+.diario-carta small { display: block; margin-top: 4px; }
+#together .diario-carta p { font-size: 1.06rem; border-left: 3px solid var(--accent-fixed); padding-left: 14px; }
+.diario-carta a { font-size: .85rem; }
+#diario-pie { justify-content: space-between; }
+@media(max-width:380px) {
+  #together { padding-inline: 14px; }
+  #together #diario-pie button { padding-inline: 9px; font-size: .74rem; }
+}

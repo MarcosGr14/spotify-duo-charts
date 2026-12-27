@@ -111,3 +111,9 @@ En una ficha, pulsa **Guardar o enviar**. Inicia sesión con una cuenta de Spoti
 Con el esquema base instalado, se necesita la migración independiente [db/together.sql](db/together.sql). No se ejecuta durante el arranque. Antes de publicarla, verificar el destino de Duo Charts y disponer de una copia recuperable. Aplicar la migración en una transacción con el rol propietario de la aplicación. Verificar que el servidor accede a ambas tablas y que los roles públicos no pueden consultarlas. Las tablas usan RLS sin políticas públicas dentro de app_private. No se requieren permisos adicionales de Spotify.
 
 La aplicación guarda el resumen criptográfico de cada sesión. Los registros personales se almacenan en el servidor y los incluye el respaldo cifrado de app_private. No se publican en la API de integraciones. Validar el retorno OAuth en la PWA de ambos dispositivos, el aislamiento entre cuentas y el cierre de sesión. Para revertir el despliegue, volver a la versión anterior de la aplicación y conservar las tablas. No borrar datos para revertir.
+
+## Máquina del tiempo
+
+En **Dúo → Máquina del tiempo** puedes leer tus recuerdos privados y los que compartieron contigo. Elige **Compartidos** para consultar solo los que ambas personas pueden ver. Filtra por fechas, ambos extremos incluidos, o usa **Tal día como hoy** para volver al mismo día y mes de años anteriores en la zona horaria configurada. El 29 de febrero solo coincide con otro 29 de febrero.
+
+**Leer uno a uno** abre un recorrido manual. Los recuerdos siguen la fecha que ingresaste, aunque los hayas escrito después. Los filtros abarcan todos los recuerdos accesibles, con páginas de 40. No se añaden permisos, tablas, métricas ni consultas a la API de Spotify. Consulta la [revisión de la fase 5](docs/phase-5.md) antes de ampliar el análisis musical.

@@ -68,6 +68,43 @@ const duo = require('../src/together');
     expect((await pedir(1,respuesta,ruta)).status).toBe(204);
     expect((await lista(0))[0]).toMatchObject(respuesta);
   });
+  const recuerdos = (i, params='') => pedir(i, undefined, 'recuerdos?' + params);
+  test('la máquina del tiempo solo entrega recuerdos autorizados por fecha', async () => {
+    const base = { ...item, tipo:'recuerdo', fecha:'2024-02-29', texto:'Solo A' };
+    await pedir(0, base);
+    await pedir(0, { ...base, compartir:true, texto:'Juntos' });
+    await pedir(1, { ...base, texto:'Solo B' });
+    await pedir(0, { ...base, tipo:'mensaje', texto:'Fuera' });
+    await pedir(1, { ...base, fecha:'2024-03-01', texto:'Otro día' });
+    const rango = 'desde=2024-02-29&hasta=2024-02-29';
+    const respuesta = await recuerdos(1,rango+'&usuario=1');
+    expect(respuesta.headers.get('cache-control')).toContain('no-store');
+    expect((await respuesta.json()).entradas.map(e=>e.texto)).toEqual(['Solo B','Juntos']);
+    const compartidos = await (await recuerdos(0,rango+'&vista=compartidos')).json();
+    expect(compartidos.entradas.map(e=>e.texto)).toEqual(['Juntos']);
+    expect(compartidos.entradas[0].nombre).toBe('Uno');
+    expect((await recuerdos(2)).status).toBe(401);
+  });
+  test('aniversarios excluye hoy y el futuro según la zona del dúo', async () => {
+    await pool.query(`INSERT INTO app_private.duo_entries(autor,tipo,categoria,spotify_id,texto,fecha)
+      SELECT 1,'recuerdo','canciones',repeat('a',22),'fecha-'||i,
+        (now() AT TIME ZONE 'America/Panama')::date + make_interval(years=>i)
+      FROM unnest(ARRAY[-4,0,4]) i`);
+    const {entradas} = await (await recuerdos(0,'vista=hoy')).json();
+    expect(entradas.filter(e=>e.texto.startsWith('fecha-')).map(e=>e.texto)).toEqual(['fecha--4']);
+  });
+  test('paginación estable incluso con muchos recuerdos el mismo día', async () => {
+    await pool.query(`INSERT INTO app_private.duo_entries(autor,tipo,categoria,spotify_id,texto,fecha)
+      SELECT 1,'recuerdo','canciones',repeat('a',22),'carta-'||i,'2001-01-01' FROM generate_series(1,45) i`);
+    const inicio = await (await recuerdos(0,'hasta=2001-01-01')).json();
+    expect(inicio.siguiente).toBeTruthy();
+    const fin = await (await recuerdos(0,'hasta=2001-01-01&antes='+inicio.siguiente)).json();
+    expect(fin.siguiente).toBeNull();
+    expect(new Set([...inicio.entradas,...fin.entradas].map(e=>e.texto)).size).toBe(45);
+  });
+  test.each(['desde=2025-02-29','desde=2024-01-01&hasta=2023-01-01','vista=ajenos','antes=mal','hasta=a&hasta=b'])('rechaza %s',async query=>{
+    expect((await recuerdos(0,query)).status).toBe(400);
+  });
   test("una sesión caducada deja de dar acceso",async()=>{
     await pool.query("UPDATE app_private.duo_sessions SET expires_at=now() WHERE usuario=1");
     expect((await pedir(0)).status).toBe(401);
